@@ -158,6 +158,7 @@ func renderChain(state *game.State) string {
 	baseCur := lipgloss.NewStyle().Foreground(lipgloss.Color("252")).Bold(true)
 	match := lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
 	base := lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
+	bracket := lipgloss.NewStyle().Foreground(lipgloss.Color("238"))
 
 	var lines []string
 	for i, w := range state.Path {
@@ -181,7 +182,7 @@ func renderChain(state *game.State) string {
 			default:
 				style = base
 			}
-			sb.WriteString(style.Render("[" + string(ch) + "]"))
+			sb.WriteString(bracket.Render("[") + style.Render(string(ch)) + bracket.Render("]"))
 		}
 		lines = append(lines, sb.String())
 	}
