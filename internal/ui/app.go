@@ -1,0 +1,162 @@
+package ui
+
+import (
+	"math/rand/v2"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jameynakama/gopoop/internal/game"
+	"github.com/jameynakama/gopoop/internal/stats"
+)
+
+type screen int
+
+const (
+	screenTitle screen = iota
+	screenGame
+	screenResult
+	screenStats
+)
+
+// startGameMsg requests a new game with the given config.
+// AppModel handles this by building the graph in a goroutine.
+type startGameMsg struct{ cfg game.Config }
+
+// switchToGameMsg carries a ready-to-play state to the game screen.
+type switchToGameMsg struct{ state *game.State }
+
+// switchToResultMsg carries completed game data to the result screen.
+type switchToResultMsg struct{ record stats.GameRecord }
+
+// switchToStatsMsg requests the stats screen.
+type switchToStatsMsg struct{}
+
+// switchToTitleMsg requests the title screen.
+type switchToTitleMsg struct{}
+
+// gameErrMsg carries an error from async game creation.
+type gameErrMsg struct{ err error }
+
+// AppModel is the root Bubble Tea model.
+type AppModel struct {
+	current screen
+	title   titleModel
+	game    gameModel
+	result  resultModel
+	stats   statsModel
+	store   *stats.Store
+	rng     *rand.Rand
+	width   int
+	height  int
+}
+
+// New constructs the root AppModel.
+func New(store *stats.Store, rng *rand.Rand) (*AppModel, error) {
+	return &AppModel{
+		current: screenTitle,
+		title:   newTitleModel(),
+		store:   store,
+		rng:     rng,
+	}, nil
+}
+
+func (m AppModel) Init() tea.Cmd {
+	return nil
+}
+
+func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+		m.title.width, m.title.height = msg.Width, msg.Height
+		m.game.width, m.game.height = msg.Width, msg.Height
+		m.result.width, m.result.height = msg.Width, msg.Height
+		m.stats.width, m.stats.height = msg.Width, msg.Height
+		if m.current == screenGame {
+			m.game = m.game.resize(msg.Width, msg.Height)
+		}
+		if m.current == screenStats {
+			m.stats = m.stats.resize(msg.Width, msg.Height)
+		}
+		return m, nil
+
+	case startGameMsg:
+		cfg := msg.cfg
+		rng := m.rng
+		return m, func() tea.Msg {
+			state, err := game.New(cfg, rng)
+			if err != nil {
+				return gameErrMsg{err}
+			}
+			return switchToGameMsg{state}
+		}
+
+	case switchToGameMsg:
+		m.current = screenGame
+		m.game = newGameModel(msg.state, m.width, m.height)
+		return m, m.game.Init()
+
+	case switchToResultMsg:
+		st, _ := m.store.Load()
+		if st == nil {
+			st = &stats.Stats{}
+		}
+		st.AddGame(msg.record)
+		_ = m.store.Save(st)
+		m.current = screenResult
+		m.result = newResultModel(msg.record, m.width, m.height)
+		return m, nil
+
+	case switchToStatsMsg:
+		st, _ := m.store.Load()
+		if st == nil {
+			st = &stats.Stats{}
+		}
+		m.current = screenStats
+		m.stats = newStatsModel(st, m.width, m.height)
+		return m, nil
+
+	case switchToTitleMsg:
+		m.current = screenTitle
+		return m, nil
+
+	case gameErrMsg:
+		// Game creation failed; stay on title.
+		m.current = screenTitle
+		return m, nil
+	}
+
+	switch m.current {
+	case screenTitle:
+		newTitle, cmd := m.title.Update(msg)
+		m.title = newTitle
+		return m, cmd
+	case screenGame:
+		newGame, cmd := m.game.Update(msg)
+		m.game = newGame
+		return m, cmd
+	case screenResult:
+		newResult, cmd := m.result.Update(msg)
+		m.result = newResult
+		return m, cmd
+	case screenStats:
+		newStats, cmd := m.stats.Update(msg)
+		m.stats = newStats
+		return m, cmd
+	}
+	return m, nil
+}
+
+func (m AppModel) View() string {
+	switch m.current {
+	case screenTitle:
+		return m.title.View()
+	case screenGame:
+		return m.game.View()
+	case screenResult:
+		return m.result.View()
+	case screenStats:
+		return m.stats.View()
+	}
+	return ""
+}
