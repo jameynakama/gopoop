@@ -122,6 +122,7 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case switchToGameMsg:
 		m.loading = false
+		m.title.targetErr = ""
 		m.current = screenGame
 		m.game = newGameModel(msg.state, m.width, m.height)
 		return m, m.game.Init()
@@ -153,6 +154,7 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case gameErrMsg:
 		m.loading = false
 		m.current = screenTitle
+		m.title.targetErr = "no path exists to that word -- try another"
 		return m, nil
 
 	case spinner.TickMsg:

@@ -234,3 +234,52 @@ func TestTitleModel_ViewLoading(t *testing.T) {
 	assert.Contains(t, v, "⠸")
 	assert.Contains(t, v, "Shuffling")
 }
+
+func TestTitleModel_TargetEditWrongLength(t *testing.T) {
+	m := newTitleModel() // wordLen=4
+	m, _ = pressKey(m, "t")
+	m.targetInput.SetValue("pools") // 5 letters
+	m, _ = pressSpecial(m, tea.KeyEnter)
+	assert.True(t, m.editTarget, "should stay in edit mode on length mismatch")
+	assert.Contains(t, m.targetErr, "4 letters")
+}
+
+func TestTitleModel_TargetEditUnknownWord(t *testing.T) {
+	m := newTitleModel() // wordLen=4
+	m, _ = pressKey(m, "t")
+	m.targetInput.SetValue("zzzz") // not a real word
+	m, _ = pressSpecial(m, tea.KeyEnter)
+	assert.True(t, m.editTarget, "should stay in edit mode for unknown word")
+	assert.Contains(t, m.targetErr, "not a known word")
+}
+
+func TestTitleModel_TargetEditValidWord(t *testing.T) {
+	m := newTitleModel() // wordLen=4
+	m, _ = pressKey(m, "t")
+	m.targetInput.SetValue("pool")
+	m, _ = pressSpecial(m, tea.KeyEnter)
+	assert.False(t, m.editTarget, "should exit edit mode for valid word")
+	assert.Empty(t, m.targetErr)
+	assert.Equal(t, "pool", m.targetInput.Value())
+}
+
+func TestTitleModel_TargetErrClearedOnWordLenChange(t *testing.T) {
+	m := newTitleModel()
+	m.targetErr = "some error"
+	m, _ = pressKey(m, "]")
+	assert.Empty(t, m.targetErr)
+}
+
+func TestTitleModel_TargetErrClearedOnEditOpen(t *testing.T) {
+	m := newTitleModel()
+	m.targetErr = "some error"
+	m, _ = pressKey(m, "t")
+	assert.Empty(t, m.targetErr)
+}
+
+func TestTitleModel_ViewShowsTargetErr(t *testing.T) {
+	m := newTitleModel()
+	m.targetErr = "must be 4 letters"
+	v := m.View()
+	assert.Contains(t, v, "must be 4 letters")
+}

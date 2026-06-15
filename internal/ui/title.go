@@ -35,7 +35,8 @@ type titleModel struct {
 	difficulty  words.Difficulty
 	wordLenIdx  int // index into game.SupportedWordLengths
 	targetInput textinput.Model
-	editTarget  bool // whether target input is focused
+	editTarget  bool   // whether target input is focused
+	targetErr   string // validation or graph error shown below Play
 	width       int
 	height      int
 }
@@ -92,16 +93,19 @@ func (m titleModel) Update(msg tea.Msg) (titleModel, tea.Cmd) {
 		case "[":
 			if m.cursor == menuPlay && m.wordLenIdx > 0 {
 				m.wordLenIdx--
-				m.targetInput.SetValue("") // reset custom target on length change
+				m.targetInput.SetValue("")
+				m.targetErr = ""
 			}
 		case "]":
 			if m.cursor == menuPlay && m.wordLenIdx < len(game.SupportedWordLengths)-1 {
 				m.wordLenIdx++
 				m.targetInput.SetValue("")
+				m.targetErr = ""
 			}
 		case "t":
 			if m.cursor == menuPlay {
 				m.editTarget = true
+				m.targetErr = ""
 				m.targetInput.SetValue("")
 				m.targetInput.Placeholder = game.DefaultTargets[m.wordLen()]
 				return m, m.targetInput.Focus()
@@ -120,11 +124,34 @@ func (m titleModel) updateTargetInput(msg tea.Msg) (titleModel, tea.Cmd) {
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "enter":
+			value := strings.ToLower(strings.TrimSpace(m.targetInput.Value()))
+			if value == "" {
+				m.editTarget = false
+				m.targetErr = ""
+				m.targetInput.Blur()
+				return m, nil
+			}
+			if len(value) != m.wordLen() {
+				m.targetErr = fmt.Sprintf("must be %d letters", m.wordLen())
+				return m, nil
+			}
+			wordSet, err := words.Load(m.wordLen())
+			if err != nil {
+				m.targetErr = "word list unavailable"
+				return m, nil
+			}
+			if _, ok := wordSet[value]; !ok {
+				m.targetErr = fmt.Sprintf("%q is not a known word", value)
+				return m, nil
+			}
+			m.targetInput.SetValue(value)
 			m.editTarget = false
+			m.targetErr = ""
 			m.targetInput.Blur()
 			return m, nil
 		case "esc":
 			m.editTarget = false
+			m.targetErr = ""
 			m.targetInput.SetValue("")
 			m.targetInput.Blur()
 			return m, nil
@@ -155,29 +182,44 @@ func (m titleModel) activate() tea.Cmd {
 
 func (m titleModel) View() string {
 	accent := lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
+	blue := lipgloss.NewStyle().Foreground(lipgloss.Color("75")).Bold(true)
 	dim := lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
-	cur := lipgloss.NewStyle().Foreground(lipgloss.Color("205")).Bold(true)
+	errStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("196"))
+
+	type entry struct {
+		label  string
+		suffix string
+	}
+	entries := []entry{
+		{"Play", "  " + m.renderPlayOptions(accent, dim)},
+		{"Stats", ""},
+		{"Quit", ""},
+	}
 
 	var sb strings.Builder
 	sb.WriteString(accent.Render(logo))
 	sb.WriteString("\n\n")
 
-	items := []string{
-		m.renderPlay(accent, dim),
-		"Stats",
-		"Quit",
-	}
-
-	for i, label := range items {
+	for i, e := range entries {
 		if menuItem(i) == m.cursor {
-			sb.WriteString(cur.Render("❯") + " " + label + "\n")
+			sb.WriteString(blue.Render("❯ "+e.label) + e.suffix + "\n")
 		} else {
-			sb.WriteString(dim.Render("  "+label) + "\n")
+			sb.WriteString(dim.Render("  "+e.label) + e.suffix + "\n")
+		}
+		if menuItem(i) == menuPlay && m.targetErr != "" {
+			sb.WriteString(errStyle.Render("  ✗ "+m.targetErr) + "\n")
 		}
 	}
 
-	hint := "↑↓ navigate  ←→ difficulty  [/] word length  t set target  enter play  q quit"
-	sb.WriteString("\n" + dim.Render(hint))
+	k := blue.Render
+	sb.WriteString("\n" + renderHint(dim,
+		k("↑↓"), "navigate",
+		k("←→"), "difficulty",
+		k("[") + dim.Render("/") + k("]"), "word length",
+		k("t"), "set target",
+		k("enter"), "play",
+		k("q"), "quit",
+	))
 	return place(m.width, m.height, lipgloss.Center, lipgloss.Center, sb.String())
 }
 
@@ -192,7 +234,8 @@ func (m titleModel) ViewLoading(spinnerView string) string {
 	return place(m.width, m.height, lipgloss.Center, lipgloss.Center, sb.String())
 }
 
-func (m titleModel) renderPlay(accent, dim lipgloss.Style) string {
+// renderPlayOptions returns the options suffix for the Play row (everything after "Play").
+func (m titleModel) renderPlayOptions(accent, dim lipgloss.Style) string {
 	wl := game.SupportedWordLengths[m.wordLenIdx]
 	diffStr := fmt.Sprintf("← [%s] →", capitalise(string(m.difficulty)))
 	lenStr := fmt.Sprintf("[ [%d] ]", wl)
@@ -208,9 +251,9 @@ func (m titleModel) renderPlay(accent, dim lipgloss.Style) string {
 	}
 
 	if m.cursor == menuPlay {
-		return "Play  " + accent.Render(diffStr) + "  " + accent.Render(lenStr) + "  " + targetStr
+		return accent.Render(diffStr) + "  " + accent.Render(lenStr) + "  " + targetStr
 	}
-	return "Play  " + dim.Render(diffStr) + "  " + dim.Render(lenStr) + "  " + targetStr
+	return dim.Render(diffStr) + "  " + dim.Render(lenStr) + "  " + targetStr
 }
 
 func capitalise(s string) string {
@@ -218,6 +261,15 @@ func capitalise(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// renderHint renders alternating key/description pairs. Keys are passed pre-styled.
+func renderHint(descStyle lipgloss.Style, pairs ...string) string {
+	var parts []string
+	for i := 0; i+1 < len(pairs); i += 2 {
+		parts = append(parts, pairs[i]+descStyle.Render(" "+pairs[i+1]))
+	}
+	return strings.Join(parts, descStyle.Render("  "))
 }
 
 func nextDifficulty(d words.Difficulty) words.Difficulty {
