@@ -43,6 +43,7 @@ func (m resultModel) Update(msg tea.Msg) (resultModel, tea.Cmd) {
 				return m, tea.Quit
 			}
 			m.sharing = false
+			return m, tea.EnterAltScreen
 		}
 		return m, nil
 	}
@@ -61,9 +62,11 @@ func (m resultModel) Update(msg tea.Msg) (resultModel, tea.Cmd) {
 		case "enter", " ":
 			if m.cursor == resultShare {
 				m.sharing = true
-				return m, nil
+				return m, tea.ExitAltScreen
 			}
 			return m, m.activate()
+		case "esc":
+			return m, func() tea.Msg { return switchToTitleMsg{} }
 		case "ctrl+c", "q":
 			return m, tea.Quit
 		}
@@ -121,7 +124,21 @@ func (m resultModel) View() string {
 	fmt.Fprintf(&out, "  Start → %s → %s\n\n", m.record.Start, m.record.Target)
 
 	if len(m.path) > 0 {
-		out.WriteString(renderShareableGrid(m.path, m.record.Target) + "\n\n")
+		const fixedLines = 14
+		gridLines := strings.Split(renderShareableGrid(m.path, m.record.Target), "\n")
+		available := m.height - fixedLines
+		var gridOut string
+		switch {
+		case m.height == 0 || available >= len(gridLines):
+			gridOut = strings.Join(gridLines, "\n")
+		case available > 1:
+			skip := len(gridLines) - (available - 1)
+			gridOut = dim.Render(fmt.Sprintf("  ··· %d rows above", skip)) + "\n" +
+				strings.Join(gridLines[skip:], "\n")
+		}
+		if gridOut != "" {
+			out.WriteString(gridOut + "\n\n")
+		}
 	}
 
 	menuItems := []string{"Play Again", "Title", "Stats", "Share"}
@@ -133,7 +150,14 @@ func (m resultModel) View() string {
 		}
 	}
 
-	out.WriteString("\n" + dim.Render("↑↓ navigate  enter select  q quit"))
+	blue := lipgloss.NewStyle().Foreground(lipgloss.Color("75")).Bold(true)
+	k := blue.Render
+	out.WriteString("\n" + renderHint(dim,
+		k("↑↓"), "navigate",
+		k("enter"), "select",
+		k("esc"), "title",
+		k("q"), "quit",
+	))
 	return place(m.width, m.height, lipgloss.Center, lipgloss.Center, out.String())
 }
 
