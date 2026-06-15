@@ -72,6 +72,23 @@ func (m AppModel) Init() tea.Cmd {
 	return nil
 }
 
+// contentW caps content at 80 cols so wide terminals get a centred panel.
+func contentW(termW int) int {
+	const max = 80
+	if termW <= 0 {
+		return max
+	}
+	return min(termW, max)
+}
+
+// place centres s inside a termW×termH box; no-ops if dimensions are unset.
+func place(termW, termH int, hPos, vPos lipgloss.Position, s string) string {
+	if termW <= 0 || termH <= 0 {
+		return s
+	}
+	return lipgloss.Place(termW, termH, hPos, vPos, s)
+}
+
 func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:

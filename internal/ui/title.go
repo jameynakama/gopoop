@@ -178,7 +178,7 @@ func (m titleModel) View() string {
 
 	hint := "↑↓ navigate  ←→ difficulty  [/] word length  t set target  enter play  q quit"
 	sb.WriteString("\n" + dim.Render(hint))
-	return sb.String()
+	return place(m.width, m.height, lipgloss.Center, lipgloss.Center, sb.String())
 }
 
 // ViewLoading renders the title screen with a spinner instead of the menu.
@@ -189,7 +189,7 @@ func (m titleModel) ViewLoading(spinnerView string) string {
 	sb.WriteString(accent.Render(logo))
 	sb.WriteString("\n\n")
 	sb.WriteString(spinnerView + " " + dim.Render("Shuffling the deck..."))
-	return sb.String()
+	return place(m.width, m.height, lipgloss.Center, lipgloss.Center, sb.String())
 }
 
 func (m titleModel) renderPlay(accent, dim lipgloss.Style) string {

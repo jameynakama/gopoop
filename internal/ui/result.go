@@ -108,5 +108,5 @@ func (m resultModel) View() string {
 	}
 
 	out.WriteString("\n" + dim.Render("↑↓ navigate  enter select  q quit"))
-	return out.String()
+	return place(m.width, m.height, lipgloss.Center, lipgloss.Center, out.String())
 }

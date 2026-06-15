@@ -24,12 +24,14 @@ type gameModel struct {
 }
 
 func newGameModel(state *game.State, width, height int) gameModel {
+	cw := contentW(width)
 	ti := textinput.New()
 	ti.Placeholder = fmt.Sprintf("enter a %d-letter word", state.Config.WordLen)
 	ti.CharLimit = state.Config.WordLen
+	ti.Width = cw - 2
 	ti.Focus()
 
-	vp := viewport.New(width, viewportHeight(height))
+	vp := viewport.New(cw, viewportHeight(height))
 	vp.SetContent(renderChain(state))
 	vp.GotoBottom()
 
@@ -43,9 +45,11 @@ func newGameModel(state *game.State, width, height int) gameModel {
 }
 
 func (m gameModel) resize(width, height int) gameModel {
+	cw := contentW(width)
 	m.width = width
 	m.height = height
-	m.viewport.Width = width
+	m.input.Width = cw - 2
+	m.viewport.Width = cw
 	m.viewport.Height = viewportHeight(height)
 	return m
 }
@@ -143,7 +147,7 @@ func (m gameModel) View() string {
 	lines = append(lines, m.input.View())
 	lines = append(lines, dim.Render("esc: title  ctrl+c: quit"))
 
-	return strings.Join(lines, "\n")
+	return place(m.width, m.height, lipgloss.Center, lipgloss.Top, strings.Join(lines, "\n"))
 }
 
 func renderChain(state *game.State) string {

@@ -19,7 +19,7 @@ type statsModel struct {
 }
 
 func newStatsModel(st *stats.Stats, width, height int) statsModel {
-	vp := viewport.New(width, statsViewportHeight(height))
+	vp := viewport.New(contentW(width), statsViewportHeight(height))
 	vp.SetContent(renderHistory(st))
 	return statsModel{st: st, viewport: vp, width: width, height: height}
 }
@@ -27,7 +27,7 @@ func newStatsModel(st *stats.Stats, width, height int) statsModel {
 func (m statsModel) resize(width, height int) statsModel {
 	m.width = width
 	m.height = height
-	m.viewport.Width = width
+	m.viewport.Width = contentW(width)
 	m.viewport.Height = statsViewportHeight(height)
 	return m
 }
@@ -75,7 +75,7 @@ func (m statsModel) View() string {
 	out.WriteString("\n")
 	out.WriteString(m.viewport.View())
 	out.WriteString("\n" + dim.Render("↑↓ scroll  esc/q: back"))
-	return out.String()
+	return place(m.width, m.height, lipgloss.Center, lipgloss.Top, out.String())
 }
 
 func renderHistory(st *stats.Stats) string {
