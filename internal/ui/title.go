@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
@@ -30,22 +31,45 @@ const (
 var difficultyOrder = []words.Difficulty{words.Easy, words.Medium, words.Hard}
 
 type titleModel struct {
-	cursor     menuItem
-	difficulty words.Difficulty
-	width      int
-	height     int
+	cursor      menuItem
+	difficulty  words.Difficulty
+	wordLenIdx  int // index into game.SupportedWordLengths
+	targetInput textinput.Model
+	editTarget  bool // whether target input is focused
+	width       int
+	height      int
 }
 
 func newTitleModel() titleModel {
+	ti := textinput.New()
+	ti.CharLimit = 10
+	ti.Prompt = ""
 	return titleModel{
-		cursor:     menuPlay,
-		difficulty: words.Medium,
+		cursor:      menuPlay,
+		difficulty:  words.Medium,
+		wordLenIdx:  0,
+		targetInput: ti,
 	}
+}
+
+func (m titleModel) wordLen() int {
+	return game.SupportedWordLengths[m.wordLenIdx]
+}
+
+func (m titleModel) targetWord() string {
+	if v := strings.TrimSpace(m.targetInput.Value()); v != "" {
+		return v
+	}
+	return game.DefaultTargets[m.wordLen()]
 }
 
 func (m titleModel) Init() tea.Cmd { return nil }
 
 func (m titleModel) Update(msg tea.Msg) (titleModel, tea.Cmd) {
+	if m.editTarget {
+		return m.updateTargetInput(msg)
+	}
+
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
@@ -65,21 +89,59 @@ func (m titleModel) Update(msg tea.Msg) (titleModel, tea.Cmd) {
 			if m.cursor == menuPlay {
 				m.difficulty = nextDifficulty(m.difficulty)
 			}
+		case "[":
+			if m.cursor == menuPlay && m.wordLenIdx > 0 {
+				m.wordLenIdx--
+				m.targetInput.SetValue("") // reset custom target on length change
+			}
+		case "]":
+			if m.cursor == menuPlay && m.wordLenIdx < len(game.SupportedWordLengths)-1 {
+				m.wordLenIdx++
+				m.targetInput.SetValue("")
+			}
+		case "t":
+			if m.cursor == menuPlay {
+				m.editTarget = true
+				m.targetInput.SetValue("")
+				m.targetInput.Placeholder = game.DefaultTargets[m.wordLen()]
+				return m, m.targetInput.Focus()
+			}
 		case "enter", " ":
 			return m, m.activate()
-		case "q", "ctrl+c":
+		case "esc", "q", "ctrl+c":
 			return m, tea.Quit
 		}
 	}
 	return m, nil
 }
 
+func (m titleModel) updateTargetInput(msg tea.Msg) (titleModel, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.KeyMsg:
+		switch msg.String() {
+		case "enter":
+			m.editTarget = false
+			m.targetInput.Blur()
+			return m, nil
+		case "esc":
+			m.editTarget = false
+			m.targetInput.SetValue("")
+			m.targetInput.Blur()
+			return m, nil
+		}
+	}
+	var cmd tea.Cmd
+	m.targetInput, cmd = m.targetInput.Update(msg)
+	return m, cmd
+}
+
 func (m titleModel) activate() tea.Cmd {
 	switch m.cursor {
 	case menuPlay:
+		target := m.targetWord()
 		cfg := game.Config{
-			TargetWord: game.DefaultConfig().TargetWord,
-			WordLen:    game.DefaultConfig().WordLen,
+			TargetWord: target,
+			WordLen:    len(target),
 			Difficulty: m.difficulty,
 		}
 		return func() tea.Msg { return startGameMsg{cfg} }
@@ -94,7 +156,7 @@ func (m titleModel) activate() tea.Cmd {
 func (m titleModel) View() string {
 	accent := lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
 	dim := lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
-	cursor := lipgloss.NewStyle().Foreground(lipgloss.Color("205")).Bold(true)
+	cur := lipgloss.NewStyle().Foreground(lipgloss.Color("205")).Bold(true)
 
 	var sb strings.Builder
 	sb.WriteString(accent.Render(logo))
@@ -108,23 +170,47 @@ func (m titleModel) View() string {
 
 	for i, label := range items {
 		if menuItem(i) == m.cursor {
-			sb.WriteString(cursor.Render("❯") + " " + label + "\n")
+			sb.WriteString(cur.Render("❯") + " " + label + "\n")
 		} else {
 			sb.WriteString(dim.Render("  "+label) + "\n")
 		}
 	}
 
-	sb.WriteString("\n" + dim.Render("↑↓ navigate  ←→ difficulty  enter select  q quit"))
+	hint := "↑↓ navigate  ←→ difficulty  [/] word length  t set target  enter play  q quit"
+	sb.WriteString("\n" + dim.Render(hint))
+	return sb.String()
+}
+
+// ViewLoading renders the title screen with a spinner instead of the menu.
+func (m titleModel) ViewLoading(spinnerView string) string {
+	accent := lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
+	dim := lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
+	var sb strings.Builder
+	sb.WriteString(accent.Render(logo))
+	sb.WriteString("\n\n")
+	sb.WriteString(spinnerView + " " + dim.Render("Shuffling the deck..."))
 	return sb.String()
 }
 
 func (m titleModel) renderPlay(accent, dim lipgloss.Style) string {
-	label := "Play"
+	wl := game.SupportedWordLengths[m.wordLenIdx]
 	diffStr := fmt.Sprintf("← [%s] →", capitalise(string(m.difficulty)))
-	if m.cursor == menuPlay {
-		return label + "  " + accent.Render(diffStr)
+	lenStr := fmt.Sprintf("[ [%d] ]", wl)
+
+	target := m.targetWord()
+	var targetStr string
+	if m.editTarget {
+		targetStr = "target: " + m.targetInput.View()
+	} else if v := strings.TrimSpace(m.targetInput.Value()); v != "" {
+		targetStr = accent.Render("target: " + v)
+	} else {
+		targetStr = dim.Render("target: " + target)
 	}
-	return label + "  " + dim.Render(diffStr)
+
+	if m.cursor == menuPlay {
+		return "Play  " + accent.Render(diffStr) + "  " + accent.Render(lenStr) + "  " + targetStr
+	}
+	return "Play  " + dim.Render(diffStr) + "  " + dim.Render(lenStr) + "  " + targetStr
 }
 
 func capitalise(s string) string {

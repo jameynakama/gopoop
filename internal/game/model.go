@@ -15,9 +15,29 @@ type Config struct {
 	Difficulty words.Difficulty
 }
 
+// DefaultTargets maps supported word lengths to their default target words.
+var DefaultTargets = map[int]string{
+	4: "poop",
+	5: "poops",
+	6: "snoops",
+}
+
+// SupportedWordLengths lists the word lengths with embedded word lists, in order.
+var SupportedWordLengths = []int{4, 5, 6}
+
 // DefaultConfig returns the canonical default configuration.
 func DefaultConfig() Config {
 	return Config{TargetWord: "poop", WordLen: 4, Difficulty: words.Medium}
+}
+
+// ConfigForLength returns a default Config for the given word length.
+func ConfigForLength(wordLen int, diff words.Difficulty) Config {
+	target, ok := DefaultTargets[wordLen]
+	if !ok {
+		target = DefaultTargets[4]
+		wordLen = 4
+	}
+	return Config{TargetWord: target, WordLen: wordLen, Difficulty: diff}
 }
 
 // State holds the mutable state of an in-progress game.

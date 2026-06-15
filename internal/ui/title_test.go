@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/jameynakama/gopoop/internal/game"
 	"github.com/jameynakama/gopoop/internal/words"
 )
 
@@ -22,6 +23,7 @@ func TestTitleModel_InitialState(t *testing.T) {
 	m := newTitleModel()
 	assert.Equal(t, menuPlay, m.cursor)
 	assert.Equal(t, words.Medium, m.difficulty)
+	assert.Equal(t, 0, m.wordLenIdx)
 }
 
 func TestTitleModel_CursorDown(t *testing.T) {
@@ -71,13 +73,97 @@ func TestTitleModel_DifficultyIgnoredWhenNotOnPlay(t *testing.T) {
 	assert.Equal(t, words.Medium, m.difficulty)
 }
 
+func TestTitleModel_WordLenIncrease(t *testing.T) {
+	m := newTitleModel() // wordLenIdx=0 → len 4
+	m, _ = pressKey(m, "]")
+	assert.Equal(t, 1, m.wordLenIdx)
+	assert.Equal(t, 5, m.wordLen())
+}
+
+func TestTitleModel_WordLenDecrease(t *testing.T) {
+	m := newTitleModel()
+	m.wordLenIdx = 2 // len 6
+	m, _ = pressKey(m, "[")
+	assert.Equal(t, 1, m.wordLenIdx)
+}
+
+func TestTitleModel_WordLenClamped(t *testing.T) {
+	m := newTitleModel()
+	m, _ = pressKey(m, "[") // already at 0
+	assert.Equal(t, 0, m.wordLenIdx)
+	m.wordLenIdx = len(game.SupportedWordLengths) - 1
+	m, _ = pressKey(m, "]") // already at max
+	assert.Equal(t, len(game.SupportedWordLengths)-1, m.wordLenIdx)
+}
+
+func TestTitleModel_WordLenIgnoredWhenNotOnPlay(t *testing.T) {
+	m := newTitleModel()
+	m.cursor = menuStats
+	m, _ = pressKey(m, "]")
+	assert.Equal(t, 0, m.wordLenIdx)
+}
+
+func TestTitleModel_WordLenResetsCustomTarget(t *testing.T) {
+	m := newTitleModel()
+	m.targetInput.SetValue("test")
+	m, _ = pressKey(m, "]")
+	assert.Equal(t, "", m.targetInput.Value())
+}
+
+func TestTitleModel_DefaultTargetByLen(t *testing.T) {
+	m := newTitleModel()
+	assert.Equal(t, "poop", m.targetWord())
+	m.wordLenIdx = 1
+	assert.Equal(t, "poops", m.targetWord())
+	m.wordLenIdx = 2
+	assert.Equal(t, "snoops", m.targetWord())
+}
+
+func TestTitleModel_CustomTargetOverridesDefault(t *testing.T) {
+	m := newTitleModel()
+	m.targetInput.SetValue("pool")
+	assert.Equal(t, "pool", m.targetWord())
+}
+
+func TestTitleModel_TargetEditMode(t *testing.T) {
+	m := newTitleModel()
+	m, _ = pressKey(m, "t")
+	assert.True(t, m.editTarget)
+	// Enter confirms and exits edit mode.
+	m, _ = pressSpecial(m, tea.KeyEnter)
+	assert.False(t, m.editTarget)
+}
+
+func TestTitleModel_TargetEditEscCancels(t *testing.T) {
+	m := newTitleModel()
+	m, _ = pressKey(m, "t")
+	m.targetInput.SetValue("fish")
+	m, _ = pressSpecial(m, tea.KeyEsc)
+	assert.False(t, m.editTarget)
+	assert.Equal(t, "", m.targetInput.Value())
+}
+
 func TestTitleModel_EnterOnPlay(t *testing.T) {
 	m := newTitleModel()
 	_, cmd := pressSpecial(m, tea.KeyEnter)
 	require.NotNil(t, cmd)
 	msg := cmd()
-	_, ok := msg.(startGameMsg)
-	assert.True(t, ok, "expected startGameMsg, got %T", msg)
+	sm, ok := msg.(startGameMsg)
+	require.True(t, ok, "expected startGameMsg, got %T", msg)
+	assert.Equal(t, "poop", sm.cfg.TargetWord)
+	assert.Equal(t, 4, sm.cfg.WordLen)
+}
+
+func TestTitleModel_EnterOnPlayUsesCustomTarget(t *testing.T) {
+	m := newTitleModel()
+	m.targetInput.SetValue("pool")
+	_, cmd := pressSpecial(m, tea.KeyEnter)
+	require.NotNil(t, cmd)
+	msg := cmd()
+	sm, ok := msg.(startGameMsg)
+	require.True(t, ok)
+	assert.Equal(t, "pool", sm.cfg.TargetWord)
+	assert.Equal(t, 4, sm.cfg.WordLen)
 }
 
 func TestTitleModel_EnterOnStats(t *testing.T) {
@@ -95,10 +181,18 @@ func TestTitleModel_EnterOnQuit(t *testing.T) {
 	m.cursor = menuQuit
 	_, cmd := pressSpecial(m, tea.KeyEnter)
 	require.NotNil(t, cmd)
-	// tea.Quit returns tea.QuitMsg when called
 	msg := cmd()
 	_, ok := msg.(tea.QuitMsg)
 	assert.True(t, ok, "expected tea.QuitMsg, got %T", msg)
+}
+
+func TestTitleModel_EscQuits(t *testing.T) {
+	m := newTitleModel()
+	_, cmd := pressSpecial(m, tea.KeyEsc)
+	require.NotNil(t, cmd)
+	msg := cmd()
+	_, ok := msg.(tea.QuitMsg)
+	assert.True(t, ok)
 }
 
 func TestTitleModel_QKeyQuits(t *testing.T) {
@@ -117,6 +211,7 @@ func TestTitleModel_View(t *testing.T) {
 	assert.Contains(t, v, "Stats")
 	assert.Contains(t, v, "Quit")
 	assert.Contains(t, v, "Medium")
+	assert.Contains(t, v, "[4]")
 }
 
 func TestTitleModel_Init(t *testing.T) {
@@ -129,7 +224,13 @@ func TestTitleModel_ViewNotOnPlay(t *testing.T) {
 	m := newTitleModel()
 	m.cursor = menuStats
 	v := m.View()
-	// Difficulty still shown but dimmed; title should still render
 	assert.Contains(t, v, "Play")
 	assert.Contains(t, v, "❯ Stats")
+}
+
+func TestTitleModel_ViewLoading(t *testing.T) {
+	m := newTitleModel()
+	v := m.ViewLoading("⠸")
+	assert.Contains(t, v, "⠸")
+	assert.Contains(t, v, "Shuffling")
 }

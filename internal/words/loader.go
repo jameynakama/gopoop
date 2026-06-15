@@ -12,12 +12,17 @@ var words4 string
 //go:embed words5.txt
 var words5 string
 
+//go:embed words6.txt
+var words6 string
+
 func embeddedList(wordLen int) (string, error) {
 	switch wordLen {
 	case 4:
 		return words4, nil
 	case 5:
 		return words5, nil
+	case 6:
+		return words6, nil
 	default:
 		return "", fmt.Errorf("no embedded word list for length %d", wordLen)
 	}

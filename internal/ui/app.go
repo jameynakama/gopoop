@@ -3,7 +3,9 @@ package ui
 import (
 	"math/rand/v2"
 
+	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jameynakama/gopoop/internal/game"
 	"github.com/jameynakama/gopoop/internal/stats"
@@ -46,15 +48,21 @@ type AppModel struct {
 	stats   statsModel
 	store   *stats.Store
 	rng     *rand.Rand
+	spinner spinner.Model
+	loading bool
 	width   int
 	height  int
 }
 
 // New constructs the root AppModel.
 func New(store *stats.Store, rng *rand.Rand) (*AppModel, error) {
+	sp := spinner.New()
+	sp.Spinner = spinner.Dot
+	sp.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
 	return &AppModel{
 		current: screenTitle,
 		title:   newTitleModel(),
+		spinner: sp,
 		store:   store,
 		rng:     rng,
 	}, nil
@@ -83,15 +91,20 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case startGameMsg:
 		cfg := msg.cfg
 		rng := m.rng
-		return m, func() tea.Msg {
-			state, err := game.New(cfg, rng)
-			if err != nil {
-				return gameErrMsg{err}
-			}
-			return switchToGameMsg{state}
-		}
+		m.loading = true
+		return m, tea.Batch(
+			m.spinner.Tick,
+			func() tea.Msg {
+				state, err := game.New(cfg, rng)
+				if err != nil {
+					return gameErrMsg{err}
+				}
+				return switchToGameMsg{state}
+			},
+		)
 
 	case switchToGameMsg:
+		m.loading = false
 		m.current = screenGame
 		m.game = newGameModel(msg.state, m.width, m.height)
 		return m, m.game.Init()
@@ -121,8 +134,16 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case gameErrMsg:
-		// Game creation failed; stay on title.
+		m.loading = false
 		m.current = screenTitle
+		return m, nil
+
+	case spinner.TickMsg:
+		if m.loading {
+			var cmd tea.Cmd
+			m.spinner, cmd = m.spinner.Update(msg)
+			return m, cmd
+		}
 		return m, nil
 	}
 
@@ -150,6 +171,9 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m AppModel) View() string {
 	switch m.current {
 	case screenTitle:
+		if m.loading {
+			return m.title.ViewLoading(m.spinner.View())
+		}
 		return m.title.View()
 	case screenGame:
 		return m.game.View()

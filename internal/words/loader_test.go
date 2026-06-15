@@ -21,6 +21,14 @@ func TestLoad_FiveLetterWords(t *testing.T) {
 	assert.NotEmpty(t, words)
 }
 
+func TestLoad_SixLetterWords(t *testing.T) {
+	words, err := Load(6)
+	require.NoError(t, err)
+	assert.NotEmpty(t, words)
+	_, hasSnoops := words["snoops"]
+	assert.True(t, hasSnoops, "should contain 'snoops'")
+}
+
 func TestLoad_UnsupportedLength(t *testing.T) {
 	_, err := Load(3)
 	assert.Error(t, err)
