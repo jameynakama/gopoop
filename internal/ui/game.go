@@ -182,7 +182,7 @@ func renderChain(state *game.State) string {
 			default:
 				style = base
 			}
-			sb.WriteString(bracket.Render("[") + style.Render(string(ch)) + bracket.Render("]"))
+			sb.WriteString(bracket.Bold(true).Render("[") + style.Render(string(ch)) + bracket.Bold(true).Render("]"))
 		}
 		lines = append(lines, sb.String())
 	}
