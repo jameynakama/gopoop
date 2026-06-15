@@ -28,7 +28,10 @@ type startGameMsg struct{ cfg game.Config }
 type switchToGameMsg struct{ state *game.State }
 
 // switchToResultMsg carries completed game data to the result screen.
-type switchToResultMsg struct{ record stats.GameRecord }
+type switchToResultMsg struct {
+	record stats.GameRecord
+	path   []string
+}
 
 // switchToStatsMsg requests the stats screen.
 type switchToStatsMsg struct{}
@@ -135,7 +138,7 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		st.AddGame(msg.record)
 		_ = m.store.Save(st)
 		m.current = screenResult
-		m.result = newResultModel(msg.record, m.width, m.height)
+		m.result = newResultModel(msg.record, msg.path, m.width, m.height)
 		return m, nil
 
 	case switchToStatsMsg:

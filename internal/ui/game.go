@@ -112,6 +112,8 @@ func (m gameModel) handleSubmit() (gameModel, tea.Cmd) {
 	m.viewport.GotoBottom()
 
 	if m.state.Done {
+		path := make([]string, len(m.state.Path))
+		copy(path, m.state.Path)
 		record := stats.GameRecord{
 			Date:       time.Now().UTC(),
 			Start:      m.state.Path[0],
@@ -121,7 +123,7 @@ func (m gameModel) handleSubmit() (gameModel, tea.Cmd) {
 			Turns:      m.state.Turns(),
 			MinTurns:   m.state.MinTurns,
 		}
-		return m, func() tea.Msg { return switchToResultMsg{record} }
+		return m, func() tea.Msg { return switchToResultMsg{record: record, path: path} }
 	}
 	return m, nil
 }
@@ -151,16 +153,37 @@ func (m gameModel) View() string {
 }
 
 func renderChain(state *game.State) string {
-	accent := lipgloss.NewStyle().Foreground(lipgloss.Color("205")).Bold(true)
-	normal := lipgloss.NewStyle().Foreground(lipgloss.Color("252"))
+	target := state.Config.TargetWord
+	matchCur := lipgloss.NewStyle().Foreground(lipgloss.Color("205")).Bold(true)
+	baseCur := lipgloss.NewStyle().Foreground(lipgloss.Color("252")).Bold(true)
+	match := lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
+	base := lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
 
 	var lines []string
 	for i, w := range state.Path {
-		if i == len(state.Path)-1 {
-			lines = append(lines, accent.Render("▶ "+w))
-		} else {
-			lines = append(lines, normal.Render("  "+w))
+		isCurrent := i == len(state.Path)-1
+		prefix := "  "
+		if isCurrent {
+			prefix = "▶ "
 		}
+		var sb strings.Builder
+		sb.WriteString(prefix)
+		for j, ch := range w {
+			isMatch := j < len(target) && byte(ch) == target[j]
+			var style lipgloss.Style
+			switch {
+			case isMatch && isCurrent:
+				style = matchCur
+			case isMatch:
+				style = match
+			case isCurrent:
+				style = baseCur
+			default:
+				style = base
+			}
+			sb.WriteString(style.Render("[" + string(ch) + "]"))
+		}
+		lines = append(lines, sb.String())
 	}
 	return strings.Join(lines, "\n")
 }

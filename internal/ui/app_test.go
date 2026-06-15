@@ -53,7 +53,7 @@ func TestAppModel_SwitchToGame(t *testing.T) {
 func TestAppModel_SwitchToResult(t *testing.T) {
 	m := newTestApp(t)
 	record := stats.GameRecord{Target: "poop", WordLen: 4, Turns: 5, MinTurns: 3}
-	m = update(m, switchToResultMsg{record: record})
+	m = update(m, switchToResultMsg{record: record, path: nil})
 	assert.Equal(t, screenResult, m.current)
 }
 
@@ -110,7 +110,7 @@ func TestAppModel_View_Game(t *testing.T) {
 func TestAppModel_View_Result(t *testing.T) {
 	m := newTestApp(t)
 	record := stats.GameRecord{Target: "poop", WordLen: 4, Turns: 5, MinTurns: 3}
-	m = update(m, switchToResultMsg{record: record})
+	m = update(m, switchToResultMsg{record: record, path: nil})
 	v := m.View()
 	assert.Contains(t, v, "Play Again")
 }

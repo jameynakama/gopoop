@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -29,7 +30,7 @@ func pressResultKey(m resultModel, key tea.KeyType) (resultModel, tea.Cmd) {
 }
 
 func TestResultModel_CursorNavigation(t *testing.T) {
-	m := newResultModel(newTestRecord(), 80, 24)
+	m := newResultModel(newTestRecord(), nil, 80, 24)
 	assert.Equal(t, resultPlayAgain, m.cursor)
 
 	m, _ = pressResultKey(m, tea.KeyDown)
@@ -38,16 +39,19 @@ func TestResultModel_CursorNavigation(t *testing.T) {
 	m, _ = pressResultKey(m, tea.KeyDown)
 	assert.Equal(t, resultStats, m.cursor)
 
-	// Can't go past Stats.
 	m, _ = pressResultKey(m, tea.KeyDown)
-	assert.Equal(t, resultStats, m.cursor)
+	assert.Equal(t, resultShare, m.cursor)
+
+	// Can't go past Share.
+	m, _ = pressResultKey(m, tea.KeyDown)
+	assert.Equal(t, resultShare, m.cursor)
 
 	m, _ = pressResultKey(m, tea.KeyUp)
-	assert.Equal(t, resultTitle, m.cursor)
+	assert.Equal(t, resultStats, m.cursor)
 }
 
 func TestResultModel_PlayAgain(t *testing.T) {
-	m := newResultModel(newTestRecord(), 80, 24)
+	m := newResultModel(newTestRecord(), nil, 80, 24)
 	_, cmd := pressResultKey(m, tea.KeyEnter)
 	require.NotNil(t, cmd)
 	msg := cmd()
@@ -56,7 +60,7 @@ func TestResultModel_PlayAgain(t *testing.T) {
 }
 
 func TestResultModel_Title(t *testing.T) {
-	m := newResultModel(newTestRecord(), 80, 24)
+	m := newResultModel(newTestRecord(), nil, 80, 24)
 	m.cursor = resultTitle
 	_, cmd := pressResultKey(m, tea.KeyEnter)
 	require.NotNil(t, cmd)
@@ -66,7 +70,7 @@ func TestResultModel_Title(t *testing.T) {
 }
 
 func TestResultModel_Stats(t *testing.T) {
-	m := newResultModel(newTestRecord(), 80, 24)
+	m := newResultModel(newTestRecord(), nil, 80, 24)
 	m.cursor = resultStats
 	_, cmd := pressResultKey(m, tea.KeyEnter)
 	require.NotNil(t, cmd)
@@ -76,11 +80,56 @@ func TestResultModel_Stats(t *testing.T) {
 }
 
 func TestResultModel_View(t *testing.T) {
-	m := newResultModel(newTestRecord(), 80, 24)
+	m := newResultModel(newTestRecord(), nil, 80, 24)
 	v := m.View()
-	assert.Contains(t, v, "8")     // turns
-	assert.Contains(t, v, "5")     // min turns
-	assert.Contains(t, v, "bark")  // start
-	assert.Contains(t, v, "poop")  // target
+	assert.Contains(t, v, "8")    // turns
+	assert.Contains(t, v, "5")    // min turns
+	assert.Contains(t, v, "bark") // start
+	assert.Contains(t, v, "poop") // target
 	assert.Contains(t, v, "Play Again")
+}
+
+func TestResultModel_Share(t *testing.T) {
+	path := []string{"bark", "poop"}
+	m := newResultModel(newTestRecord(), path, 80, 24)
+	m.cursor = resultShare
+	m, _ = pressResultKey(m, tea.KeyEnter)
+	assert.True(t, m.sharing)
+	// Any key goes back.
+	m, _ = pressResultKey(m, tea.KeyEnter)
+	assert.False(t, m.sharing)
+}
+
+func TestResultModel_BuildShareText(t *testing.T) {
+	path := []string{"pool", "poop"}
+	m := newResultModel(newTestRecord(), path, 80, 24)
+	text := m.buildShareText()
+	assert.Contains(t, text, "gopoop")
+	assert.Contains(t, text, "bark")  // start
+	assert.Contains(t, text, "poop")  // target
+	assert.Contains(t, text, "github.com/jameynakama/gopoop")
+	assert.Contains(t, text, "🟣") // matched positions
+	assert.Contains(t, text, "⬛") // unmatched positions
+}
+
+func TestResultModel_ShareableGridShown(t *testing.T) {
+	// path: "poop" → "poop" (trivial win for testing; both letters match fully)
+	path := []string{"pool", "poop"}
+	m := newResultModel(newTestRecord(), path, 80, 24)
+	v := m.View()
+	// Grid uses "[]" for all cells; just verify it appears (styled, so we strip nothing)
+	assert.Contains(t, v, "[]")
+}
+
+func TestRenderShareableGrid(t *testing.T) {
+	// "poop" vs target "poop": all match → four highlighted cells
+	// "pool" vs target "poop": p=p o=o o≠o l≠p → two match, two don't
+	grid := renderShareableGrid([]string{"pool", "poop"}, "poop")
+	// Both rows contain [] cells; exact ANSI codes aren't tested here,
+	// just that the output has two newline-separated lines.
+	lines := strings.Split(grid, "\n")
+	assert.Len(t, lines, 2)
+	for _, line := range lines {
+		assert.Contains(t, line, "[]")
+	}
 }

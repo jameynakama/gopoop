@@ -18,22 +18,35 @@ const (
 	resultPlayAgain resultMenuItem = iota
 	resultTitle
 	resultStats
+	resultShare
 )
 
 type resultModel struct {
-	record stats.GameRecord
-	cursor resultMenuItem
-	width  int
-	height int
+	record  stats.GameRecord
+	path    []string
+	cursor  resultMenuItem
+	sharing bool
+	width   int
+	height  int
 }
 
-func newResultModel(r stats.GameRecord, width, height int) resultModel {
-	return resultModel{record: r, width: width, height: height}
+func newResultModel(r stats.GameRecord, path []string, width, height int) resultModel {
+	return resultModel{record: r, path: path, width: width, height: height}
 }
 
 func (m resultModel) Init() tea.Cmd { return nil }
 
 func (m resultModel) Update(msg tea.Msg) (resultModel, tea.Cmd) {
+	if m.sharing {
+		if msg, ok := msg.(tea.KeyMsg); ok {
+			if msg.String() == "ctrl+c" {
+				return m, tea.Quit
+			}
+			m.sharing = false
+		}
+		return m, nil
+	}
+
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
@@ -42,10 +55,14 @@ func (m resultModel) Update(msg tea.Msg) (resultModel, tea.Cmd) {
 				m.cursor--
 			}
 		case "down", "j":
-			if m.cursor < resultStats {
+			if m.cursor < resultShare {
 				m.cursor++
 			}
 		case "enter", " ":
+			if m.cursor == resultShare {
+				m.sharing = true
+				return m, nil
+			}
 			return m, m.activate()
 		case "ctrl+c", "q":
 			return m, tea.Quit
@@ -72,6 +89,11 @@ func (m resultModel) activate() tea.Cmd {
 }
 
 func (m resultModel) View() string {
+	if m.sharing {
+		dim := lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
+		return m.buildShareText() + "\n" + dim.Render("any key to go back")
+	}
+
 	accent := lipgloss.NewStyle().Foreground(lipgloss.Color("205")).Bold(true)
 	dim := lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
 	cursor := lipgloss.NewStyle().Foreground(lipgloss.Color("205")).Bold(true)
@@ -98,7 +120,11 @@ func (m resultModel) View() string {
 	fmt.Fprintf(&out, "  Extra turns:  %s\n", diffStyled)
 	fmt.Fprintf(&out, "  Start → %s → %s\n\n", m.record.Start, m.record.Target)
 
-	menuItems := []string{"Play Again", "Title", "Stats"}
+	if len(m.path) > 0 {
+		out.WriteString(renderShareableGrid(m.path, m.record.Target) + "\n\n")
+	}
+
+	menuItems := []string{"Play Again", "Title", "Stats", "Share"}
 	for i, label := range menuItems {
 		if resultMenuItem(i) == m.cursor {
 			out.WriteString(cursor.Render("❯") + " " + label + "\n")
@@ -109,4 +135,48 @@ func (m resultModel) View() string {
 
 	out.WriteString("\n" + dim.Render("↑↓ navigate  enter select  q quit"))
 	return place(m.width, m.height, lipgloss.Center, lipgloss.Center, out.String())
+}
+
+func (m resultModel) buildShareText() string {
+	diff := m.record.Turns - m.record.MinTurns
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "gopoop  ·  %s  ·  %s → %s  ·  %d turns (+%d)\n",
+		m.record.Difficulty,
+		m.record.Start, m.record.Target,
+		m.record.Turns, diff,
+	)
+	if len(m.path) > 0 {
+		sb.WriteString("\n")
+		for _, w := range m.path {
+			for j, ch := range w {
+				if j < len(m.record.Target) && byte(ch) == m.record.Target[j] {
+					sb.WriteString("🟣")
+				} else {
+					sb.WriteString("⬛")
+				}
+			}
+			sb.WriteString("\n")
+		}
+	}
+	sb.WriteString("\nhttps://github.com/jameynakama/gopoop\n")
+	return sb.String()
+}
+
+func renderShareableGrid(path []string, target string) string {
+	hi := lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
+	lo := lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
+
+	var lines []string
+	for _, w := range path {
+		var sb strings.Builder
+		for j, ch := range w {
+			if j < len(target) && byte(ch) == target[j] {
+				sb.WriteString(hi.Render("[]"))
+			} else {
+				sb.WriteString(lo.Render("[]"))
+			}
+		}
+		lines = append(lines, sb.String())
+	}
+	return strings.Join(lines, "\n")
 }
