@@ -59,7 +59,7 @@ bump PART:
     with open("VERSION") as f:
         major, minor, patch = map(int, f.read().strip().split("."))
 
-    part = "{{PART}}"
+    part = "{{ PART }}"
     if part == "major":
         major, minor, patch = major + 1, 0, 0
     elif part == "minor":
@@ -78,7 +78,7 @@ bump PART:
 
     subprocess.run(["jj", "describe", "-m", f"bump to {tag}"], check=True)
     subprocess.run(["jj", "new"], check=True)
-    subprocess.run(["jj", "tag", "create", tag, "-r", "@-"], check=True)
+    subprocess.run(["jj", "tag", "set", tag, "-r", "@-"], check=True)
     subprocess.run(["jj", "git", "push"], check=True)
     subprocess.run(["jj", "git", "push", "--tag", tag], check=True)
     print(f"Released {tag}")
