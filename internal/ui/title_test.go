@@ -116,7 +116,7 @@ func TestTitleModel_DefaultTargetByLen(t *testing.T) {
 	m.wordLenIdx = 1
 	assert.Equal(t, "poops", m.targetWord())
 	m.wordLenIdx = 2
-	assert.Equal(t, "snoops", m.targetWord())
+	assert.Equal(t, "pooped", m.targetWord())
 }
 
 func TestTitleModel_CustomTargetOverridesDefault(t *testing.T) {

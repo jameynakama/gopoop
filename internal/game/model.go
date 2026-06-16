@@ -19,7 +19,7 @@ type Config struct {
 var DefaultTargets = map[int]string{
 	4: "poop",
 	5: "poops",
-	6: "snoops",
+	6: "pooped",
 }
 
 // SupportedWordLengths lists the word lengths with embedded word lists, in order.
