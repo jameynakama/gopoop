@@ -79,7 +79,6 @@ bump PART:
     subprocess.run(["jj", "describe", "-m", f"bump to {tag}"], check=True)
     subprocess.run(["jj", "new"], check=True)
     subprocess.run(["jj", "tag", "set", tag, "-r", "@-"], check=True)
-    subprocess.run(["jj", "git", "push"], check=True)
     subprocess.run(["jj", "git", "push", "--tag", tag], check=True)
     print(f"Released {tag}")
 
