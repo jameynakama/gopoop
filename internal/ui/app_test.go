@@ -17,7 +17,7 @@ func newTestApp(t *testing.T) *AppModel {
 	t.Helper()
 	store := stats.NewWithPath(filepath.Join(t.TempDir(), "stats.json"))
 	rng := rand.New(rand.NewPCG(42, 0))
-	m, err := New(store, rng)
+	m, err := New(store, rng, "test")
 	require.NoError(t, err)
 	return m
 }

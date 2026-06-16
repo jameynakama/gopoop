@@ -44,9 +44,44 @@ words:
     echo "words5: $(wc -l < internal/words/words5.txt) words"
     echo "words6: $(wc -l < internal/words/words6.txt) words"
 
-build VERSION="dev":
+build:
+    #!/usr/bin/env bash
+    set -euo pipefail
     mkdir -p bin
-    go build -v -ldflags="-X 'main.Version=v{{ VERSION }}'" -o bin/gopoop ./cmd/gopoop
+    VERSION="v$(cat VERSION)"
+    go build -v -ldflags="-X 'main.Version=${VERSION}'" -o bin/gopoop ./cmd/gopoop
+
+# Bump the version, commit, tag, and push.  PART is major, minor, or patch.
+bump PART:
+    #!/usr/bin/env python3
+    import subprocess, sys
+
+    with open("VERSION") as f:
+        major, minor, patch = map(int, f.read().strip().split("."))
+
+    part = "{{PART}}"
+    if part == "major":
+        major, minor, patch = major + 1, 0, 0
+    elif part == "minor":
+        major, minor, patch = major, minor + 1, 0
+    elif part == "patch":
+        major, minor, patch = major, minor, patch + 1
+    else:
+        print(f"unknown part '{part}' -- use major, minor, or patch", file=sys.stderr)
+        sys.exit(1)
+
+    new_ver = f"{major}.{minor}.{patch}"
+    tag = f"v{new_ver}"
+
+    with open("VERSION", "w") as f:
+        f.write(new_ver + "\n")
+
+    subprocess.run(["jj", "describe", "-m", f"bump to {tag}"], check=True)
+    subprocess.run(["jj", "new"], check=True)
+    subprocess.run(["jj", "tag", "create", tag, "-r", "@-"], check=True)
+    subprocess.run(["jj", "git", "push"], check=True)
+    subprocess.run(["jj", "git", "push", "--tag", tag], check=True)
+    print(f"Released {tag}")
 
 run *FLAGS:
     go run ./cmd/gopoop {{ FLAGS }}

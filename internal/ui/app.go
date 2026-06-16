@@ -58,13 +58,15 @@ type AppModel struct {
 }
 
 // New constructs the root AppModel.
-func New(store *stats.Store, rng *rand.Rand) (*AppModel, error) {
+func New(store *stats.Store, rng *rand.Rand, version string) (*AppModel, error) {
 	sp := spinner.New()
 	sp.Spinner = spinner.Dot
 	sp.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
+	title := newTitleModel()
+	title.version = version
 	return &AppModel{
 		current: screenTitle,
-		title:   newTitleModel(),
+		title:   title,
 		spinner: sp,
 		store:   store,
 		rng:     rng,

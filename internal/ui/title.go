@@ -37,6 +37,7 @@ type titleModel struct {
 	targetInput textinput.Model
 	editTarget  bool   // whether target input is focused
 	targetErr   string // validation or graph error shown below Play
+	version     string
 	width       int
 	height      int
 }
@@ -198,6 +199,9 @@ func (m titleModel) View() string {
 
 	var sb strings.Builder
 	sb.WriteString(accent.Render(logo))
+	if m.version != "" {
+		sb.WriteString("\n" + dim.Render(m.version))
+	}
 	sb.WriteString("\n\n")
 
 	for i, e := range entries {
