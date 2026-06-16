@@ -80,7 +80,12 @@ bump PART:
     subprocess.run(["jj", "new"], check=True)
     subprocess.run(["jj", "tag", "set", tag, "-r", "@-"], check=True)
     subprocess.run(["jj", "git", "push", "--tag", tag], check=True)
-    print(f"Released {tag}")
+
+    import urllib.request
+    module = "github.com/jameynakama/gopoop"
+    for path in [f"@v/{tag}.info", "@latest"]:
+        urllib.request.urlopen(f"https://proxy.golang.org/{module}/{path}")
+    print(f"Released {tag} -- proxy warmed")
 
 run *FLAGS:
     go run ./cmd/gopoop {{ FLAGS }}
