@@ -55,7 +55,7 @@ func TestHowToPlayModel_View(t *testing.T) {
 	v := m.View()
 	assert.Contains(t, v, "How to Play")
 	assert.Contains(t, v, "one letter at a time")
-	assert.Contains(t, v, "loop")
+	assert.Contains(t, v, "book")
 	assert.Contains(t, v, "poop")
 }
 

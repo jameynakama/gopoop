@@ -44,7 +44,7 @@ func (m howToPlayModel) View() string {
 	sb.WriteString("Every intermediate word must be a real word.\n")
 	sb.WriteString("There's no move limit -- the fun is in the journey.\n\n")
 	sb.WriteString(dim.Render("Example (target: poop):") + "\n\n")
-	sb.WriteString("  " + blue.Render("loop → loon → moon → moor → poor → poop") + "\n\n")
+	sb.WriteString("  " + blue.Render("book → boom → doom → door → poor → poop") + "\n\n")
 	sb.WriteString(renderHint(dim,
 		k("enter")+dim.Render("/")+k("q")+dim.Render("/")+k("esc"), "back to menu",
 	))
