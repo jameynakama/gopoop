@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"strings"
+	"time"
 
 	"github.com/jameynakama/gopoop/internal/words"
 )
@@ -13,7 +14,11 @@ type Config struct {
 	TargetWord string
 	WordLen    int
 	Difficulty words.Difficulty
+	StartWord  string // if non-empty, used directly; random selection is skipped
 }
+
+// DailyDifficulty is the sentinel difficulty value stored in daily game records.
+const DailyDifficulty words.Difficulty = "daily"
 
 // DefaultTargets maps supported word lengths to their default target words.
 var DefaultTargets = map[int]string{
@@ -40,6 +45,31 @@ func ConfigForLength(wordLen int, diff words.Difficulty) Config {
 	return Config{TargetWord: target, WordLen: wordLen, Difficulty: diff}
 }
 
+// DailySeed returns the deterministic seed for the given word length and today's local date.
+// Word length is included so the three lengths yield distinct seeds on the same day.
+func DailySeed(wordLen int) int64 {
+	t := time.Now()
+	y, m, d := t.Date()
+	return int64(y)*10000 + int64(m)*100 + int64(d) + int64(wordLen)
+}
+
+// DailyStartWord builds the graph for wordLen and picks the start word deterministically from seed.
+func DailyStartWord(wordLen int, seed int64) (string, error) {
+	target, ok := DefaultTargets[wordLen]
+	if !ok {
+		return "", fmt.Errorf("no default target for word length %d", wordLen)
+	}
+	wordSet, err := words.Load(wordLen)
+	if err != nil {
+		return "", fmt.Errorf("load words: %w", err)
+	}
+	g, err := words.BuildGraph(wordSet, target)
+	if err != nil {
+		return "", fmt.Errorf("build graph: %w", err)
+	}
+	return g.DailyWord(seed)
+}
+
 // State holds the mutable state of an in-progress game.
 type State struct {
 	Config   Config
@@ -62,9 +92,17 @@ func New(cfg Config, rng *rand.Rand) (*State, error) {
 		return nil, fmt.Errorf("build graph: %w", err)
 	}
 
-	start, err := g.StartWord(cfg.Difficulty, rng)
-	if err != nil {
-		return nil, fmt.Errorf("pick start word: %w", err)
+	var start string
+	if cfg.StartWord != "" {
+		if !g.IsReachable(cfg.StartWord) {
+			return nil, fmt.Errorf("start word %q cannot reach %q", cfg.StartWord, cfg.TargetWord)
+		}
+		start = cfg.StartWord
+	} else {
+		start, err = g.StartWord(cfg.Difficulty, rng)
+		if err != nil {
+			return nil, fmt.Errorf("pick start word: %w", err)
+		}
 	}
 
 	return &State{

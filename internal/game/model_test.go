@@ -144,3 +144,70 @@ func TestSubmit_NormalisesCase(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, next, s.CurrentWord())
 }
+
+func TestDailySeed_Deterministic(t *testing.T) {
+	// Two calls with the same word length on the same execution return the same seed.
+	s1 := DailySeed(4)
+	s2 := DailySeed(4)
+	assert.Equal(t, s1, s2)
+}
+
+func TestDailySeed_DifferentLengths(t *testing.T) {
+	assert.NotEqual(t, DailySeed(4), DailySeed(5))
+	assert.NotEqual(t, DailySeed(5), DailySeed(6))
+}
+
+func TestDailyStartWord_MatchesWordLen(t *testing.T) {
+	w, err := DailyStartWord(4, 12345)
+	require.NoError(t, err)
+	assert.Len(t, w, 4)
+}
+
+func TestDailyStartWord_Deterministic(t *testing.T) {
+	w1, err := DailyStartWord(4, 99)
+	require.NoError(t, err)
+	w2, err := DailyStartWord(4, 99)
+	require.NoError(t, err)
+	assert.Equal(t, w1, w2)
+}
+
+func TestDailyStartWord_DifferentSeeds(t *testing.T) {
+	w1, err := DailyStartWord(4, 1)
+	require.NoError(t, err)
+	w2, err := DailyStartWord(4, 2)
+	require.NoError(t, err)
+	assert.NotEqual(t, w1, w2)
+}
+
+func TestDailyStartWord_UnsupportedLen(t *testing.T) {
+	_, err := DailyStartWord(3, 0)
+	assert.Error(t, err)
+}
+
+func TestNew_WithStartWord(t *testing.T) {
+	rng := rand.New(rand.NewPCG(0, 0))
+	// "pool" is one step from "poop" and reachable.
+	cfg := Config{
+		TargetWord: "poop",
+		WordLen:    4,
+		Difficulty: words.Easy,
+		StartWord:  "pool",
+	}
+	s, err := New(cfg, rng)
+	require.NoError(t, err)
+	assert.Equal(t, "pool", s.Path[0])
+}
+
+func TestNew_WithStartWord_Unreachable(t *testing.T) {
+	rng := rand.New(rand.NewPCG(0, 0))
+	// Use miniSet from words package which has "sole" as an unreachable word.
+	// For the real word set, "sole" is actually reachable, so we test with a non-existent word instead.
+	cfg := Config{
+		TargetWord: "poop",
+		WordLen:    4,
+		Difficulty: words.Easy,
+		StartWord:  "zzyx",  // Non-existent word to trigger "not in word set" error
+	}
+	_, err := New(cfg, rng)
+	assert.Error(t, err)
+}
