@@ -26,12 +26,16 @@ const (
 type startGameMsg struct{ cfg game.Config }
 
 // switchToGameMsg carries a ready-to-play state to the game screen.
-type switchToGameMsg struct{ state *game.State }
+type switchToGameMsg struct {
+	state    *game.State
+	dailyKey string // empty for normal games
+}
 
 // switchToResultMsg carries completed game data to the result screen.
 type switchToResultMsg struct {
-	record stats.GameRecord
-	path   []string
+	record   stats.GameRecord
+	path     []string
+	dailyKey string // empty for normal games
 }
 
 // switchToStatsMsg requests the stats screen.
@@ -127,7 +131,7 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if err != nil {
 					return gameErrMsg{err}
 				}
-				return switchToGameMsg{state}
+				return switchToGameMsg{state: state}
 			},
 		)
 
@@ -135,7 +139,7 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.loading = false
 		m.title.targetErr = ""
 		m.current = screenGame
-		m.game = newGameModel(msg.state, m.width, m.height)
+		m.game = newGameModel(msg.state, m.width, m.height, msg.dailyKey)
 		return m, m.game.Init()
 
 	case switchToResultMsg:

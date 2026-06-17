@@ -19,11 +19,12 @@ type gameModel struct {
 	input    textinput.Model
 	viewport viewport.Model
 	errMsg   string
+	dailyKey string
 	width    int
 	height   int
 }
 
-func newGameModel(state *game.State, width, height int) gameModel {
+func newGameModel(state *game.State, width, height int, dailyKey string) gameModel {
 	cw := contentW(width)
 	ti := textinput.New()
 	ti.Placeholder = fmt.Sprintf("enter a %d-letter word", state.Config.WordLen)
@@ -39,6 +40,7 @@ func newGameModel(state *game.State, width, height int) gameModel {
 		state:    state,
 		input:    ti,
 		viewport: vp,
+		dailyKey: dailyKey,
 		width:    width,
 		height:   height,
 	}
@@ -123,7 +125,7 @@ func (m gameModel) handleSubmit() (gameModel, tea.Cmd) {
 			Turns:      m.state.Turns(),
 			MinTurns:   m.state.MinTurns,
 		}
-		return m, func() tea.Msg { return switchToResultMsg{record: record, path: path} }
+		return m, func() tea.Msg { return switchToResultMsg{record: record, path: path, dailyKey: m.dailyKey} }
 	}
 	return m, nil
 }

@@ -16,7 +16,7 @@ func newTestGameModel(t *testing.T) gameModel {
 	rng := rand.New(rand.NewPCG(42, 0))
 	state, err := game.New(game.DefaultConfig(), rng)
 	require.NoError(t, err)
-	return newGameModel(state, 80, 24)
+	return newGameModel(state, 80, 24, "")
 }
 
 func TestGameModel_ValidSubmit(t *testing.T) {
@@ -67,7 +67,7 @@ func TestGameModel_WinEmitsSwitchToResult(t *testing.T) {
 	state.Path = []string{oneAway[0]}
 	state.MinTurns = 1
 
-	m := newGameModel(state, 80, 24)
+	m := newGameModel(state, 80, 24, "")
 	m.input.SetValue(cfg.TargetWord)
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	require.NotNil(t, cmd)
@@ -115,4 +115,46 @@ func TestGameModel_CtrlCQuits(t *testing.T) {
 	msg := cmd()
 	_, ok := msg.(tea.QuitMsg)
 	assert.True(t, ok)
+}
+
+func TestGameModel_WinEmitsDailyKey(t *testing.T) {
+	rng := rand.New(rand.NewPCG(42, 0))
+	cfg := game.DefaultConfig()
+	state, err := game.New(cfg, rng)
+	require.NoError(t, err)
+
+	oneAway := state.Graph.Neighbours(cfg.TargetWord)
+	require.NotEmpty(t, oneAway)
+	state.Path = []string{oneAway[0]}
+	state.MinTurns = 1
+
+	m := newGameModel(state, 80, 24, "2026-06-17-4")
+	m.input.SetValue(cfg.TargetWord)
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	require.NotNil(t, cmd)
+	msg := cmd()
+	result, ok := msg.(switchToResultMsg)
+	require.True(t, ok)
+	assert.Equal(t, "2026-06-17-4", result.dailyKey)
+}
+
+func TestGameModel_NormalWinHasNoDailyKey(t *testing.T) {
+	rng := rand.New(rand.NewPCG(42, 0))
+	cfg := game.DefaultConfig()
+	state, err := game.New(cfg, rng)
+	require.NoError(t, err)
+
+	oneAway := state.Graph.Neighbours(cfg.TargetWord)
+	require.NotEmpty(t, oneAway)
+	state.Path = []string{oneAway[0]}
+	state.MinTurns = 1
+
+	m := newGameModel(state, 80, 24, "") // no daily key
+	m.input.SetValue(cfg.TargetWord)
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	require.NotNil(t, cmd)
+	msg := cmd()
+	result, ok := msg.(switchToResultMsg)
+	require.True(t, ok)
+	assert.Equal(t, "", result.dailyKey)
 }

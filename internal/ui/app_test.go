@@ -46,7 +46,7 @@ func TestAppModel_SwitchToGame(t *testing.T) {
 	state, err := game.New(game.DefaultConfig(), rng)
 	require.NoError(t, err)
 
-	m = update(m, switchToGameMsg{state: state})
+	m = update(m, switchToGameMsg{state: state, dailyKey: ""})
 	assert.Equal(t, screenGame, m.current)
 }
 
@@ -102,7 +102,7 @@ func TestAppModel_View_Game(t *testing.T) {
 	rng := rand.New(rand.NewPCG(42, 0))
 	state, err := game.New(game.DefaultConfig(), rng)
 	require.NoError(t, err)
-	m = update(m, switchToGameMsg{state: state})
+	m = update(m, switchToGameMsg{state: state, dailyKey: ""})
 	v := m.View()
 	assert.Contains(t, v, "Turn")
 }
