@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math/rand/v2"
+	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
@@ -79,6 +80,13 @@ func New(store *stats.Store, rng *rand.Rand, version string) (*AppModel, error) 
 	sp.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
 	title := newTitleModel()
 	title.version = version
+
+	if st, _ := store.Load(); st != nil {
+		title.dailyStatus = dailyCompletionStatus(st)
+	} else {
+		title.dailyStatus = make(map[int]bool)
+	}
+
 	return &AppModel{
 		current: screenTitle,
 		title:   title,
@@ -107,6 +115,16 @@ func place(termW, termH int, hPos, vPos lipgloss.Position, s string) string {
 		return s
 	}
 	return lipgloss.Place(termW, termH, hPos, vPos, s)
+}
+
+// dailyCompletionStatus returns a map of word length → whether today's daily has been played.
+func dailyCompletionStatus(st *stats.Stats) map[int]bool {
+	status := make(map[int]bool, len(game.SupportedWordLengths))
+	today := time.Now()
+	for _, wl := range game.SupportedWordLengths {
+		status[wl] = st.HasPlayedDaily(stats.DailyKey(today, wl))
+	}
+	return status
 }
 
 func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -141,6 +159,33 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			},
 		)
 
+	case startDailyMsg:
+		wl := msg.wordLen
+		rng := m.rng
+		m.loading = true
+		return m, tea.Batch(
+			m.spinner.Tick,
+			func() tea.Msg {
+				seed := game.DailySeed(wl)
+				start, err := game.DailyStartWord(wl, seed)
+				if err != nil {
+					return gameErrMsg{err}
+				}
+				cfg := game.Config{
+					TargetWord: game.DefaultTargets[wl],
+					WordLen:    wl,
+					Difficulty: game.DailyDifficulty,
+					StartWord:  start,
+				}
+				state, err := game.New(cfg, rng)
+				if err != nil {
+					return gameErrMsg{err}
+				}
+				key := stats.DailyKey(time.Now(), wl)
+				return switchToGameMsg{state: state, dailyKey: key}
+			},
+		)
+
 	case switchToGameMsg:
 		m.loading = false
 		m.title.targetErr = ""
@@ -153,7 +198,12 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if st == nil {
 			st = &stats.Stats{}
 		}
-		st.AddGame(msg.record)
+		if msg.dailyKey != "" {
+			st.AddDailyGame(msg.dailyKey, msg.record, msg.path)
+			m.title.dailyStatus = dailyCompletionStatus(st)
+		} else {
+			st.AddGame(msg.record)
+		}
 		_ = m.store.Save(st)
 		m.current = screenResult
 		m.result = newResultModel(msg.record, msg.path, m.width, m.height)
@@ -170,11 +220,38 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case switchToTitleMsg:
 		m.current = screenTitle
+		if st, _ := m.store.Load(); st != nil {
+			m.title.dailyStatus = dailyCompletionStatus(st)
+		}
 		return m, nil
 
 	case switchToHowToPlayMsg:
 		m.current = screenHowToPlay
 		m.howToPlay = newHowToPlayModel(m.width, m.height)
+		return m, nil
+
+	case viewDailyReplayMsg:
+		st, _ := m.store.Load()
+		if st == nil {
+			st = &stats.Stats{}
+		}
+		key := stats.DailyKey(time.Now(), msg.wordLen)
+		completion, ok := st.GetDailyCompletion(key)
+		if !ok {
+			m.current = screenTitle
+			return m, nil
+		}
+		record := stats.GameRecord{
+			Date:       time.Now().UTC(),
+			Start:      completion.Start,
+			Target:     completion.Target,
+			WordLen:    msg.wordLen,
+			Difficulty: "daily",
+			Turns:      completion.Turns,
+			MinTurns:   completion.MinTurns,
+		}
+		m.current = screenResult
+		m.result = newReadOnlyResultModel(record, completion.Path, m.width, m.height)
 		return m, nil
 
 	case gameErrMsg:

@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 	"path/filepath"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/stretchr/testify/assert"
@@ -150,4 +151,69 @@ func TestAppModel_View_HowToPlay(t *testing.T) {
 	m = update(m, switchToHowToPlayMsg{})
 	v := m.View()
 	assert.Contains(t, v, "How to Play")
+}
+
+func TestAppModel_StartDailyMsg_StartsLoading(t *testing.T) {
+	m := newTestApp(t)
+	_, cmd := m.Update(startDailyMsg{wordLen: 4})
+	assert.NotNil(t, cmd)
+}
+
+func TestAppModel_ViewDailyReplayMsg_ShowsReadOnlyResult(t *testing.T) {
+	m := newTestApp(t)
+	// Pre-populate a daily completion in the store.
+	st, _ := m.store.Load()
+	if st == nil {
+		st = &stats.Stats{}
+	}
+	key := stats.DailyKey(time.Now(), 4)
+	r := stats.GameRecord{Start: "bark", Target: "poop", WordLen: 4, Difficulty: "daily", Turns: 8, MinTurns: 5}
+	st.AddDailyGame(key, r, []string{"bark", "bork", "poop"})
+	_ = m.store.Save(st)
+
+	m = update(m, viewDailyReplayMsg{wordLen: 4})
+	assert.Equal(t, screenResult, m.current)
+	assert.True(t, m.result.readOnly)
+	v := m.View()
+	assert.Contains(t, v, "Back to Menu")
+	assert.NotContains(t, v, "Play Again")
+}
+
+func TestAppModel_SwitchToResult_DailyKeySavesAsDaily(t *testing.T) {
+	m := newTestApp(t)
+	key := stats.DailyKey(time.Now(), 4)
+	r := stats.GameRecord{Start: "bark", Target: "poop", WordLen: 4, Difficulty: "daily", Turns: 8, MinTurns: 5}
+	m = update(m, switchToResultMsg{record: r, path: []string{"bark", "bork", "poop"}, dailyKey: key})
+
+	st, err := m.store.Load()
+	require.NoError(t, err)
+	assert.True(t, st.HasPlayedDaily(key))
+	assert.Equal(t, 1, st.GamesPlayed)
+}
+
+func TestAppModel_SwitchToResult_NoDailyKeyUsesAddGame(t *testing.T) {
+	m := newTestApp(t)
+	r := stats.GameRecord{Start: "bark", Target: "poop", WordLen: 4, Difficulty: "medium", Turns: 8, MinTurns: 5}
+	m = update(m, switchToResultMsg{record: r, path: nil, dailyKey: ""})
+
+	st, err := m.store.Load()
+	require.NoError(t, err)
+	assert.Equal(t, 1, st.GamesPlayed)
+	assert.Equal(t, 0, st.DailyGamesPlayed())
+}
+
+func TestAppModel_SwitchToTitle_RefreshesDailyStatus(t *testing.T) {
+	m := newTestApp(t)
+	// Save a daily completion first.
+	st, _ := m.store.Load()
+	if st == nil {
+		st = &stats.Stats{}
+	}
+	key := stats.DailyKey(time.Now(), 4)
+	r := stats.GameRecord{Start: "bark", Target: "poop", WordLen: 4, Difficulty: "daily", Turns: 8, MinTurns: 5}
+	st.AddDailyGame(key, r, nil)
+	_ = m.store.Save(st)
+
+	m = update(m, switchToTitleMsg{})
+	assert.True(t, m.title.dailyStatus[4], "dailyStatus should show length 4 as played")
 }
