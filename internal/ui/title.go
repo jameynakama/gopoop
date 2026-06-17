@@ -25,6 +25,7 @@ type menuItem int
 const (
 	menuPlay menuItem = iota
 	menuStats
+	menuHowToPlay
 	menuQuit
 )
 
@@ -175,6 +176,8 @@ func (m titleModel) activate() tea.Cmd {
 		return func() tea.Msg { return startGameMsg{cfg} }
 	case menuStats:
 		return func() tea.Msg { return switchToStatsMsg{} }
+	case menuHowToPlay:
+		return func() tea.Msg { return switchToHowToPlayMsg{} }
 	case menuQuit:
 		return tea.Quit
 	}
@@ -194,6 +197,7 @@ func (m titleModel) View() string {
 	entries := []entry{
 		{"Play", "  " + m.renderPlayOptions(accent, dim)},
 		{"Stats", ""},
+		{"How to Play", ""},
 		{"Quit", ""},
 	}
 

@@ -31,6 +31,8 @@ func TestTitleModel_CursorDown(t *testing.T) {
 	m, _ = pressSpecial(m, tea.KeyDown)
 	assert.Equal(t, menuStats, m.cursor)
 	m, _ = pressSpecial(m, tea.KeyDown)
+	assert.Equal(t, menuHowToPlay, m.cursor)
+	m, _ = pressSpecial(m, tea.KeyDown)
 	assert.Equal(t, menuQuit, m.cursor)
 	// Can't go past Quit.
 	m, _ = pressSpecial(m, tea.KeyDown)
@@ -40,6 +42,8 @@ func TestTitleModel_CursorDown(t *testing.T) {
 func TestTitleModel_CursorUp(t *testing.T) {
 	m := newTitleModel()
 	m.cursor = menuQuit
+	m, _ = pressSpecial(m, tea.KeyUp)
+	assert.Equal(t, menuHowToPlay, m.cursor)
 	m, _ = pressSpecial(m, tea.KeyUp)
 	assert.Equal(t, menuStats, m.cursor)
 	// Can't go above Play.
@@ -176,6 +180,16 @@ func TestTitleModel_EnterOnStats(t *testing.T) {
 	assert.True(t, ok, "expected switchToStatsMsg, got %T", msg)
 }
 
+func TestTitleModel_EnterOnHowToPlay(t *testing.T) {
+	m := newTitleModel()
+	m.cursor = menuHowToPlay
+	_, cmd := pressSpecial(m, tea.KeyEnter)
+	require.NotNil(t, cmd)
+	msg := cmd()
+	_, ok := msg.(switchToHowToPlayMsg)
+	assert.True(t, ok, "expected switchToHowToPlayMsg, got %T", msg)
+}
+
 func TestTitleModel_EnterOnQuit(t *testing.T) {
 	m := newTitleModel()
 	m.cursor = menuQuit
@@ -209,6 +223,7 @@ func TestTitleModel_View(t *testing.T) {
 	v := m.View()
 	assert.Contains(t, v, "Play")
 	assert.Contains(t, v, "Stats")
+	assert.Contains(t, v, "How to Play")
 	assert.Contains(t, v, "Quit")
 	assert.Contains(t, v, "Medium")
 	assert.Contains(t, v, "[4]")
