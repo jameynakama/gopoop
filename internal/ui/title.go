@@ -24,9 +24,9 @@ type menuItem int
 
 const (
 	menuPlay menuItem = iota
+	menuDaily
 	menuStats
 	menuHowToPlay
-	menuDaily
 	menuQuit
 )
 
@@ -213,9 +213,9 @@ func (m titleModel) View() string {
 	}
 	entries := []entry{
 		{"Play", "  " + m.renderPlayOptions(accent, dim)},
+		{"Daily Challenge", "  " + m.renderDailyOptions(accent, dim)},
 		{"Stats", ""},
 		{"How to Play", ""},
-		{"Daily", "  " + m.renderDailyOptions(accent, dim)},
 		{"Quit", ""},
 	}
 
@@ -241,7 +241,7 @@ func (m titleModel) View() string {
 	sb.WriteString("\n" + renderHint(dim,
 		k("↑↓"), "navigate",
 		k("←→"), "difficulty",
-		k("[") + dim.Render("/") + k("]"), "word length",
+		k("[")+dim.Render("/")+k("]"), "word length",
 		k("t"), "set target",
 		k("enter"), "play",
 		k("q"), "quit",

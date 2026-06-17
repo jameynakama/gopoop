@@ -29,11 +29,11 @@ func TestTitleModel_InitialState(t *testing.T) {
 func TestTitleModel_CursorDown(t *testing.T) {
 	m := newTitleModel()
 	m, _ = pressSpecial(m, tea.KeyDown)
+	assert.Equal(t, menuDaily, m.cursor)
+	m, _ = pressSpecial(m, tea.KeyDown)
 	assert.Equal(t, menuStats, m.cursor)
 	m, _ = pressSpecial(m, tea.KeyDown)
 	assert.Equal(t, menuHowToPlay, m.cursor)
-	m, _ = pressSpecial(m, tea.KeyDown)
-	assert.Equal(t, menuDaily, m.cursor)
 	m, _ = pressSpecial(m, tea.KeyDown)
 	assert.Equal(t, menuQuit, m.cursor)
 	// Can't go past Quit.
@@ -45,12 +45,11 @@ func TestTitleModel_CursorUp(t *testing.T) {
 	m := newTitleModel()
 	m.cursor = menuQuit
 	m, _ = pressSpecial(m, tea.KeyUp)
-	assert.Equal(t, menuDaily, m.cursor)
-	m, _ = pressSpecial(m, tea.KeyUp)
 	assert.Equal(t, menuHowToPlay, m.cursor)
 	m, _ = pressSpecial(m, tea.KeyUp)
 	assert.Equal(t, menuStats, m.cursor)
-	// Can't go above Play.
+	m, _ = pressSpecial(m, tea.KeyUp)
+	assert.Equal(t, menuDaily, m.cursor)
 	m.cursor = menuPlay
 	m, _ = pressSpecial(m, tea.KeyUp)
 	assert.Equal(t, menuPlay, m.cursor)

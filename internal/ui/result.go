@@ -203,8 +203,12 @@ func (m resultModel) View() string {
 func (m resultModel) buildShareText() string {
 	diff := m.record.Turns - m.record.MinTurns
 	var sb strings.Builder
+	difficulty := string(m.record.Difficulty)
+	if difficulty == "daily" {
+		difficulty = "daily " + m.record.Date.Format("1/2/06")
+	}
 	fmt.Fprintf(&sb, "gopoop  ·  %s  ·  %s → %s  ·  %d turns (+%d)\n",
-		m.record.Difficulty,
+		difficulty,
 		m.record.Start, m.record.Target,
 		m.record.Turns, diff,
 	)
