@@ -134,6 +134,23 @@ func (g *Graph) StartWord(d Difficulty, rng *rand.Rand) (string, error) {
 	return bucket[rng.IntN(len(bucket))], nil
 }
 
+// DailyWord picks a reachable non-target word deterministically from seed.
+// The pool is sorted before selection so map iteration order doesn't affect the result.
+func (g *Graph) DailyWord(seed int64) (string, error) {
+	reachable := make([]string, 0, len(g.dist))
+	for w := range g.dist {
+		if w != g.target {
+			reachable = append(reachable, w)
+		}
+	}
+	sort.Strings(reachable)
+	if len(reachable) == 0 {
+		return "", fmt.Errorf("no reachable words for daily selection")
+	}
+	rng := rand.New(rand.NewPCG(uint64(seed), 0))
+	return reachable[rng.IntN(len(reachable))], nil
+}
+
 // IsReachable reports whether word can reach the target.
 func (g *Graph) IsReachable(word string) bool {
 	_, ok := g.dist[word]

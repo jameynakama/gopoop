@@ -152,3 +152,44 @@ func TestStartWord_ErrorOnEmptyBucket(t *testing.T) {
 	_, err = g.StartWord(Easy, rng)
 	assert.Error(t, err)
 }
+
+func TestDailyWord_Deterministic(t *testing.T) {
+	g, err := BuildGraph(miniSet(), "poop")
+	require.NoError(t, err)
+	w1, err := g.DailyWord(12345)
+	require.NoError(t, err)
+	w2, err := g.DailyWord(12345)
+	require.NoError(t, err)
+	assert.Equal(t, w1, w2, "same seed must return same word")
+}
+
+func TestDailyWord_DifferentSeeds(t *testing.T) {
+	// Use the real word set so the pool is large enough to make collision unlikely.
+	wordSet, err := Load(4)
+	require.NoError(t, err)
+	g, err := BuildGraph(wordSet, "poop")
+	require.NoError(t, err)
+	w1, err := g.DailyWord(1)
+	require.NoError(t, err)
+	w2, err := g.DailyWord(2)
+	require.NoError(t, err)
+	// Not strictly guaranteed but true for any reasonable pool size.
+	assert.NotEqual(t, w1, w2)
+}
+
+func TestDailyWord_IsReachable(t *testing.T) {
+	g, err := BuildGraph(miniSet(), "poop")
+	require.NoError(t, err)
+	w, err := g.DailyWord(99)
+	require.NoError(t, err)
+	assert.True(t, g.IsReachable(w))
+	assert.NotEqual(t, "poop", w, "must not return the target word")
+}
+
+func TestDailyWord_EmptyPool(t *testing.T) {
+	wordSet := map[string]struct{}{"poop": {}}
+	g, err := BuildGraph(wordSet, "poop")
+	require.NoError(t, err)
+	_, err = g.DailyWord(0)
+	assert.Error(t, err)
+}
