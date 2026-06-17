@@ -11,14 +11,25 @@ A terminal word-chain puzzle game. Start from a random word and reach **poop** b
 
 ## Install
 
+### Go
+
 ```sh
 go install github.com/jameynakama/gopoop/cmd/gopoop@latest
+```
+
+### Brew
+
+```sh
+brew tap jameynakama/tap
+brew install gopoop
+# if homebrew doesn't prompt you interactively: brew trust jameynakama/tap
 ```
 
 Then just run:
 
 ```sh
 gopoop
+# if macOS blocks the binary: xattr -d com.apple.quarantine $(which gopoop)
 ```
 
 ## How to play
