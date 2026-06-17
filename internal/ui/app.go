@@ -18,6 +18,7 @@ const (
 	screenGame
 	screenResult
 	screenStats
+	screenHowToPlay
 )
 
 // startGameMsg requests a new game with the given config.
@@ -39,22 +40,26 @@ type switchToStatsMsg struct{}
 // switchToTitleMsg requests the title screen.
 type switchToTitleMsg struct{}
 
+// switchToHowToPlayMsg requests the how-to-play screen.
+type switchToHowToPlayMsg struct{}
+
 // gameErrMsg carries an error from async game creation.
 type gameErrMsg struct{ err error }
 
 // AppModel is the root Bubble Tea model.
 type AppModel struct {
-	current screen
-	title   titleModel
-	game    gameModel
-	result  resultModel
-	stats   statsModel
-	store   *stats.Store
-	rng     *rand.Rand
-	spinner spinner.Model
-	loading bool
-	width   int
-	height  int
+	current   screen
+	title     titleModel
+	game      gameModel
+	result    resultModel
+	stats     statsModel
+	howToPlay howToPlayModel
+	store     *stats.Store
+	rng       *rand.Rand
+	spinner   spinner.Model
+	loading   bool
+	width     int
+	height    int
 }
 
 // New constructs the root AppModel.
@@ -102,6 +107,7 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.game.width, m.game.height = msg.Width, msg.Height
 		m.result.width, m.result.height = msg.Width, msg.Height
 		m.stats.width, m.stats.height = msg.Width, msg.Height
+		m.howToPlay.width, m.howToPlay.height = msg.Width, msg.Height
 		if m.current == screenGame {
 			m.game = m.game.resize(msg.Width, msg.Height)
 		}
@@ -156,6 +162,11 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.current = screenTitle
 		return m, nil
 
+	case switchToHowToPlayMsg:
+		m.current = screenHowToPlay
+		m.howToPlay = newHowToPlayModel(m.width, m.height)
+		return m, nil
+
 	case gameErrMsg:
 		m.loading = false
 		m.current = screenTitle
@@ -188,6 +199,10 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		newStats, cmd := m.stats.Update(msg)
 		m.stats = newStats
 		return m, cmd
+	case screenHowToPlay:
+		newHTP, cmd := m.howToPlay.Update(msg)
+		m.howToPlay = newHTP
+		return m, cmd
 	}
 	return m, nil
 }
@@ -205,6 +220,8 @@ func (m AppModel) View() string {
 		return m.result.View()
 	case screenStats:
 		return m.stats.View()
+	case screenHowToPlay:
+		return m.howToPlay.View()
 	}
 	return ""
 }

@@ -138,3 +138,16 @@ func TestAppModel_WindowSizeOnStats(t *testing.T) {
 	m = update(m, tea.WindowSizeMsg{Width: 120, Height: 50})
 	assert.Equal(t, 120, m.stats.width)
 }
+
+func TestAppModel_SwitchToHowToPlay(t *testing.T) {
+	m := newTestApp(t)
+	m = update(m, switchToHowToPlayMsg{})
+	assert.Equal(t, screenHowToPlay, m.current)
+}
+
+func TestAppModel_View_HowToPlay(t *testing.T) {
+	m := newTestApp(t)
+	m = update(m, switchToHowToPlayMsg{})
+	v := m.View()
+	assert.Contains(t, v, "How to Play")
+}
