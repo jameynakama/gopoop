@@ -1,0 +1,45 @@
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - main: ./cmd/gopoop
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -X main.Version={{ .Tag }}
+
+archives:
+  - formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ .Tag }}-snapshot"
+
+homebrew_casks:
+  - repository:
+      owner: jameynakama
+      name: homebrew-tap
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/jameynakama/gopoop
+    description: A terminal word-chain puzzle game. Start from a random word, reach the target by changing one letter at a time.
+    license: MIT
+    binaries:
+      - gopoop
+
+release:
+  github:
+    owner: jameynakama
+    name: gopoop
