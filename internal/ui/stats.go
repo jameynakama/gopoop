@@ -72,6 +72,16 @@ func (m statsModel) View() string {
 		fmt.Fprintf(&out, "  Worst game:     %s→%s (+%d turns)\n",
 			w.Start, w.Target, w.Turns-w.MinTurns)
 	}
+	if m.st.DailyGamesPlayed() > 0 {
+		out.WriteString("\n")
+		out.WriteString(accent.Render("  Daily") + "\n")
+		fmt.Fprintf(&out, "  Games: %d  Streak: %d days  Best: %d days  Perfect: %d\n",
+			m.st.DailyGamesPlayed(),
+			m.st.DailyStreak(),
+			m.st.BestDailyStreak(),
+			m.st.DailyPerfectGames(),
+		)
+	}
 	out.WriteString("\n")
 	out.WriteString(m.viewport.View())
 	out.WriteString("\n" + dim.Render("↑↓ scroll  esc/q: back"))

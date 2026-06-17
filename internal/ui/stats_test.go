@@ -77,3 +77,26 @@ func TestStatsModel_CtrlCQuits(t *testing.T) {
 	_, ok := msg.(tea.QuitMsg)
 	assert.True(t, ok)
 }
+
+func newTestStatsWithDailies() *stats.Stats {
+	st := &stats.Stats{}
+	today := time.Now().Format("2006-01-02")
+	st.DailyCompletions = map[string]stats.DailyCompletion{
+		today + "-4": {Turns: 5, MinTurns: 5},
+		today + "-5": {Turns: 9, MinTurns: 6},
+	}
+	return st
+}
+
+func TestStatsModel_View_DailySection(t *testing.T) {
+	m := newStatsModel(newTestStatsWithDailies(), 80, 24)
+	v := m.View()
+	assert.Contains(t, v, "Daily")
+	assert.Contains(t, v, "Streak")
+}
+
+func TestStatsModel_View_NoDailySectionWhenEmpty(t *testing.T) {
+	m := newStatsModel(&stats.Stats{}, 80, 24)
+	v := m.View()
+	assert.NotContains(t, v, "Streak")
+}
