@@ -50,7 +50,7 @@ func ConfigForLength(wordLen int, diff words.Difficulty) Config {
 func DailySeed(wordLen int) int64 {
 	t := time.Now()
 	y, m, d := t.Date()
-	return int64(y)*10000 + int64(m)*100 + int64(d) + int64(wordLen)
+	return (int64(y)*10000+int64(m)*100+int64(d))*100 + int64(wordLen)
 }
 
 // DailyStartWord builds the graph for wordLen and picks the start word deterministically from seed.

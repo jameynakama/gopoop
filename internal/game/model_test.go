@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -146,10 +147,10 @@ func TestSubmit_NormalisesCase(t *testing.T) {
 }
 
 func TestDailySeed_Deterministic(t *testing.T) {
-	// Two calls with the same word length on the same execution return the same seed.
-	s1 := DailySeed(4)
-	s2 := DailySeed(4)
-	assert.Equal(t, s1, s2)
+	now := time.Now()
+	y, m, d := now.Date()
+	want := (int64(y)*10000+int64(m)*100+int64(d))*100 + 4
+	assert.Equal(t, want, DailySeed(4))
 }
 
 func TestDailySeed_DifferentLengths(t *testing.T) {
@@ -200,8 +201,7 @@ func TestNew_WithStartWord(t *testing.T) {
 
 func TestNew_WithStartWord_Unreachable(t *testing.T) {
 	rng := rand.New(rand.NewPCG(0, 0))
-	// Use miniSet from words package which has "sole" as an unreachable word.
-	// For the real word set, "sole" is actually reachable, so we test with a non-existent word instead.
+	// "zzyx" is not in the word set, so it cannot reach the target -- New should return an error.
 	cfg := Config{
 		TargetWord: "poop",
 		WordLen:    4,
