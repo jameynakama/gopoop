@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jameynakama/gopoop/internal/stats"
+	"github.com/jameynakama/gopoop/internal/words"
 )
 
 func newTestRecord() stats.GameRecord {
@@ -132,4 +133,57 @@ func TestRenderShareableGrid(t *testing.T) {
 	for _, line := range lines {
 		assert.Contains(t, line, "[]")
 	}
+}
+
+func TestResultModel_ReadOnly_CursorStartsAtTitle(t *testing.T) {
+	m := newReadOnlyResultModel(newTestRecord(), nil, 80, 24)
+	assert.Equal(t, resultTitle, m.cursor)
+}
+
+func TestResultModel_ReadOnly_NavigationSkipsPlayAgainAndStats(t *testing.T) {
+	m := newReadOnlyResultModel(newTestRecord(), nil, 80, 24)
+	// Already at resultTitle. Down should go to resultShare.
+	m, _ = pressResultKey(m, tea.KeyDown)
+	assert.Equal(t, resultShare, m.cursor)
+	// Can't go past resultShare.
+	m, _ = pressResultKey(m, tea.KeyDown)
+	assert.Equal(t, resultShare, m.cursor)
+	// Up from resultShare goes back to resultTitle.
+	m, _ = pressResultKey(m, tea.KeyUp)
+	assert.Equal(t, resultTitle, m.cursor)
+	// Can't go above resultTitle in readOnly.
+	m, _ = pressResultKey(m, tea.KeyUp)
+	assert.Equal(t, resultTitle, m.cursor)
+}
+
+func TestResultModel_ReadOnly_EnterOnTitleSwitchesToTitle(t *testing.T) {
+	m := newReadOnlyResultModel(newTestRecord(), nil, 80, 24)
+	// cursor is resultTitle
+	_, cmd := pressResultKey(m, tea.KeyEnter)
+	require.NotNil(t, cmd)
+	msg := cmd()
+	_, ok := msg.(switchToTitleMsg)
+	assert.True(t, ok)
+}
+
+func TestResultModel_ReadOnly_ViewHidesPlayAgainAndStats(t *testing.T) {
+	m := newReadOnlyResultModel(newTestRecord(), nil, 80, 24)
+	v := m.View()
+	assert.NotContains(t, v, "Play Again")
+	assert.NotContains(t, v, "Stats")
+	assert.Contains(t, v, "Back to Menu")
+	assert.Contains(t, v, "Share")
+}
+
+func TestResultModel_DailyPlayAgainFallsBackToMedium(t *testing.T) {
+	r := newTestRecord()
+	r.Difficulty = "daily"
+	m := newResultModel(r, nil, 80, 24)
+	m.cursor = resultPlayAgain
+	_, cmd := pressResultKey(m, tea.KeyEnter)
+	require.NotNil(t, cmd)
+	msg := cmd()
+	sm, ok := msg.(startGameMsg)
+	require.True(t, ok)
+	assert.Equal(t, words.Medium, sm.cfg.Difficulty)
 }

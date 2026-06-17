@@ -22,16 +22,21 @@ const (
 )
 
 type resultModel struct {
-	record  stats.GameRecord
-	path    []string
-	cursor  resultMenuItem
-	sharing bool
-	width   int
-	height  int
+	record   stats.GameRecord
+	path     []string
+	cursor   resultMenuItem
+	sharing  bool
+	readOnly bool
+	width    int
+	height   int
 }
 
 func newResultModel(r stats.GameRecord, path []string, width, height int) resultModel {
 	return resultModel{record: r, path: path, width: width, height: height}
+}
+
+func newReadOnlyResultModel(r stats.GameRecord, path []string, width, height int) resultModel {
+	return resultModel{record: r, path: path, cursor: resultTitle, readOnly: true, width: width, height: height}
 }
 
 func (m resultModel) Init() tea.Cmd { return nil }
@@ -52,12 +57,24 @@ func (m resultModel) Update(msg tea.Msg) (resultModel, tea.Cmd) {
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "up", "k":
-			if m.cursor > resultPlayAgain {
-				m.cursor--
+			if m.readOnly {
+				if m.cursor == resultShare {
+					m.cursor = resultTitle
+				}
+			} else {
+				if m.cursor > resultPlayAgain {
+					m.cursor--
+				}
 			}
 		case "down", "j":
-			if m.cursor < resultShare {
-				m.cursor++
+			if m.readOnly {
+				if m.cursor == resultTitle {
+					m.cursor = resultShare
+				}
+			} else {
+				if m.cursor < resultShare {
+					m.cursor++
+				}
 			}
 		case "enter", " ":
 			if m.cursor == resultShare {
@@ -77,10 +94,14 @@ func (m resultModel) Update(msg tea.Msg) (resultModel, tea.Cmd) {
 func (m resultModel) activate() tea.Cmd {
 	switch m.cursor {
 	case resultPlayAgain:
+		diff := words.Difficulty(m.record.Difficulty)
+		if diff == "daily" {
+			diff = words.Medium
+		}
 		cfg := game.Config{
 			TargetWord: m.record.Target,
 			WordLen:    m.record.WordLen,
-			Difficulty: words.Difficulty(m.record.Difficulty),
+			Difficulty: diff,
 		}
 		return func() tea.Msg { return startGameMsg{cfg} }
 	case resultTitle:
@@ -141,12 +162,30 @@ func (m resultModel) View() string {
 		}
 	}
 
-	menuItems := []string{"Play Again", "Title", "Stats", "Share"}
-	for i, label := range menuItems {
-		if resultMenuItem(i) == m.cursor {
-			out.WriteString(cursor.Render("❯") + " " + label + "\n")
-		} else {
-			out.WriteString(dim.Render("  "+label) + "\n")
+	if m.readOnly {
+		type roEntry struct {
+			item  resultMenuItem
+			label string
+		}
+		roItems := []roEntry{
+			{resultTitle, "Back to Menu"},
+			{resultShare, "Share"},
+		}
+		for _, e := range roItems {
+			if e.item == m.cursor {
+				out.WriteString(cursor.Render("❯") + " " + e.label + "\n")
+			} else {
+				out.WriteString(dim.Render("  "+e.label) + "\n")
+			}
+		}
+	} else {
+		menuItems := []string{"Play Again", "Title", "Stats", "Share"}
+		for i, label := range menuItems {
+			if resultMenuItem(i) == m.cursor {
+				out.WriteString(cursor.Render("❯") + " " + label + "\n")
+			} else {
+				out.WriteString(dim.Render("  "+label) + "\n")
+			}
 		}
 	}
 
