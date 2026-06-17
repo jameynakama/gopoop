@@ -33,6 +33,8 @@ func TestTitleModel_CursorDown(t *testing.T) {
 	m, _ = pressSpecial(m, tea.KeyDown)
 	assert.Equal(t, menuHowToPlay, m.cursor)
 	m, _ = pressSpecial(m, tea.KeyDown)
+	assert.Equal(t, menuDaily, m.cursor)
+	m, _ = pressSpecial(m, tea.KeyDown)
 	assert.Equal(t, menuQuit, m.cursor)
 	// Can't go past Quit.
 	m, _ = pressSpecial(m, tea.KeyDown)
@@ -42,6 +44,8 @@ func TestTitleModel_CursorDown(t *testing.T) {
 func TestTitleModel_CursorUp(t *testing.T) {
 	m := newTitleModel()
 	m.cursor = menuQuit
+	m, _ = pressSpecial(m, tea.KeyUp)
+	assert.Equal(t, menuDaily, m.cursor)
 	m, _ = pressSpecial(m, tea.KeyUp)
 	assert.Equal(t, menuHowToPlay, m.cursor)
 	m, _ = pressSpecial(m, tea.KeyUp)
@@ -297,4 +301,80 @@ func TestTitleModel_ViewShowsTargetErr(t *testing.T) {
 	m.targetErr = "must be 4 letters"
 	v := m.View()
 	assert.Contains(t, v, "must be 4 letters")
+}
+
+func TestTitleModel_View_ShowsDaily(t *testing.T) {
+	m := newTitleModel()
+	v := m.View()
+	assert.Contains(t, v, "Daily")
+}
+
+func TestTitleModel_Daily_ArrowRightIncreasesWordLen(t *testing.T) {
+	m := newTitleModel()
+	m.cursor = menuDaily
+	assert.Equal(t, 0, m.dailyWordLenIdx)
+	m, _ = pressSpecial(m, tea.KeyRight)
+	assert.Equal(t, 1, m.dailyWordLenIdx)
+}
+
+func TestTitleModel_Daily_ArrowLeftDecreasesWordLen(t *testing.T) {
+	m := newTitleModel()
+	m.cursor = menuDaily
+	m.dailyWordLenIdx = 2
+	m, _ = pressSpecial(m, tea.KeyLeft)
+	assert.Equal(t, 1, m.dailyWordLenIdx)
+}
+
+func TestTitleModel_Daily_ArrowLeftClampedAtZero(t *testing.T) {
+	m := newTitleModel()
+	m.cursor = menuDaily
+	m, _ = pressSpecial(m, tea.KeyLeft)
+	assert.Equal(t, 0, m.dailyWordLenIdx)
+}
+
+func TestTitleModel_Daily_ArrowRightClampedAtMax(t *testing.T) {
+	m := newTitleModel()
+	m.cursor = menuDaily
+	m.dailyWordLenIdx = len(game.SupportedWordLengths) - 1
+	m, _ = pressSpecial(m, tea.KeyRight)
+	assert.Equal(t, len(game.SupportedWordLengths)-1, m.dailyWordLenIdx)
+}
+
+func TestTitleModel_Daily_ArrowsIgnoredWhenNotOnDaily(t *testing.T) {
+	m := newTitleModel() // cursor = menuPlay
+	initialIdx := m.dailyWordLenIdx
+	m, _ = pressSpecial(m, tea.KeyRight)
+	assert.Equal(t, initialIdx, m.dailyWordLenIdx) // not changed
+}
+
+func TestTitleModel_EnterOnDaily_NotPlayed(t *testing.T) {
+	m := newTitleModel()
+	m.cursor = menuDaily
+	m.dailyStatus = map[int]bool{4: false}
+	_, cmd := pressSpecial(m, tea.KeyEnter)
+	require.NotNil(t, cmd)
+	msg := cmd()
+	dm, ok := msg.(startDailyMsg)
+	assert.True(t, ok, "expected startDailyMsg, got %T", msg)
+	assert.Equal(t, 4, dm.wordLen)
+}
+
+func TestTitleModel_EnterOnDaily_AlreadyPlayed(t *testing.T) {
+	m := newTitleModel()
+	m.cursor = menuDaily
+	m.dailyStatus = map[int]bool{4: true}
+	_, cmd := pressSpecial(m, tea.KeyEnter)
+	require.NotNil(t, cmd)
+	msg := cmd()
+	vm, ok := msg.(viewDailyReplayMsg)
+	assert.True(t, ok, "expected viewDailyReplayMsg, got %T", msg)
+	assert.Equal(t, 4, vm.wordLen)
+}
+
+func TestTitleModel_View_DailyCompletedIndicator(t *testing.T) {
+	m := newTitleModel()
+	m.cursor = menuDaily
+	m.dailyStatus = map[int]bool{4: true}
+	v := m.View()
+	assert.Contains(t, v, "✓")
 }

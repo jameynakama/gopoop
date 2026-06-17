@@ -26,21 +26,24 @@ const (
 	menuPlay menuItem = iota
 	menuStats
 	menuHowToPlay
+	menuDaily
 	menuQuit
 )
 
 var difficultyOrder = []words.Difficulty{words.Easy, words.Medium, words.Hard}
 
 type titleModel struct {
-	cursor      menuItem
-	difficulty  words.Difficulty
-	wordLenIdx  int // index into game.SupportedWordLengths
-	targetInput textinput.Model
-	editTarget  bool   // whether target input is focused
-	targetErr   string // validation or graph error shown below Play
-	version     string
-	width       int
-	height      int
+	cursor          menuItem
+	difficulty      words.Difficulty
+	wordLenIdx      int // index into game.SupportedWordLengths
+	dailyWordLenIdx int
+	dailyStatus     map[int]bool
+	targetInput     textinput.Model
+	editTarget      bool   // whether target input is focused
+	targetErr       string // validation or graph error shown below Play
+	version         string
+	width           int
+	height          int
 }
 
 func newTitleModel() titleModel {
@@ -87,10 +90,18 @@ func (m titleModel) Update(msg tea.Msg) (titleModel, tea.Cmd) {
 		case "left", "h":
 			if m.cursor == menuPlay {
 				m.difficulty = prevDifficulty(m.difficulty)
+			} else if m.cursor == menuDaily {
+				if m.dailyWordLenIdx > 0 {
+					m.dailyWordLenIdx--
+				}
 			}
 		case "right", "l":
 			if m.cursor == menuPlay {
 				m.difficulty = nextDifficulty(m.difficulty)
+			} else if m.cursor == menuDaily {
+				if m.dailyWordLenIdx < len(game.SupportedWordLengths)-1 {
+					m.dailyWordLenIdx++
+				}
 			}
 		case "[":
 			if m.cursor == menuPlay && m.wordLenIdx > 0 {
@@ -178,6 +189,12 @@ func (m titleModel) activate() tea.Cmd {
 		return func() tea.Msg { return switchToStatsMsg{} }
 	case menuHowToPlay:
 		return func() tea.Msg { return switchToHowToPlayMsg{} }
+	case menuDaily:
+		wl := game.SupportedWordLengths[m.dailyWordLenIdx]
+		if m.dailyStatus[wl] {
+			return func() tea.Msg { return viewDailyReplayMsg{wordLen: wl} }
+		}
+		return func() tea.Msg { return startDailyMsg{wordLen: wl} }
 	case menuQuit:
 		return tea.Quit
 	}
@@ -198,6 +215,7 @@ func (m titleModel) View() string {
 		{"Play", "  " + m.renderPlayOptions(accent, dim)},
 		{"Stats", ""},
 		{"How to Play", ""},
+		{"Daily", "  " + m.renderDailyOptions(accent, dim)},
 		{"Quit", ""},
 	}
 
@@ -262,6 +280,19 @@ func (m titleModel) renderPlayOptions(accent, dim lipgloss.Style) string {
 		return accent.Render(diffStr) + "  " + accent.Render(lenStr) + "  " + targetStr
 	}
 	return dim.Render(diffStr) + "  " + dim.Render(lenStr) + "  " + targetStr
+}
+
+func (m titleModel) renderDailyOptions(accent, dim lipgloss.Style) string {
+	wl := game.SupportedWordLengths[m.dailyWordLenIdx]
+	lenStr := fmt.Sprintf("← [%d] →", wl)
+	var status string
+	if m.dailyStatus[wl] {
+		status = " ✓"
+	}
+	if m.cursor == menuDaily {
+		return accent.Render(lenStr) + status
+	}
+	return dim.Render(lenStr) + status
 }
 
 func capitalise(s string) string {

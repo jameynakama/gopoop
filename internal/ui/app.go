@@ -50,6 +50,12 @@ type switchToHowToPlayMsg struct{}
 // gameErrMsg carries an error from async game creation.
 type gameErrMsg struct{ err error }
 
+// startDailyMsg requests a new daily game for the given word length.
+type startDailyMsg struct{ wordLen int }
+
+// viewDailyReplayMsg requests the read-only result for an already-completed daily.
+type viewDailyReplayMsg struct{ wordLen int }
+
 // AppModel is the root Bubble Tea model.
 type AppModel struct {
 	current   screen
