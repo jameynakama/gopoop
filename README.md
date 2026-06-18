@@ -73,6 +73,7 @@ gopoop  ·  medium  ·  flew → poop  ·  9 turns (+2)
 ```sh
 git clone https://github.com/jameynakama/gopoop
 cd gopoop
+just words  # need `just` installed, or simply do what the "words" command does in your shell
 go build -o bin/gopoop ./cmd/gopoop
 ```
 
